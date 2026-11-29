@@ -121,6 +121,8 @@ sealed class ChatWindow : Form
         view.FontSizeChanged += size => { store.ChatFontSize = size; store.Save(); };
         FormClosing += (_, _) => { if (store.ChatFontSize != view.FontSize) { store.ChatFontSize = view.FontSize; store.Save(); } }; // belt and braces: the size in use is always the one kept
         view.AuthorRightClicked += ShowAuthorMenu;
+        view.ModClicked += OnModClicked;
+        view.CanModerate = m => !m.Mine && !m.System && m.PlatformId != "system" && sources.Any(s => s.PlatformId == m.PlatformId);
         foreach (var s in sources)
         {
             s.Message += m => OnUi(() => Append(m));
@@ -492,6 +494,47 @@ sealed class ChatWindow : Form
         return m.Badges?.Any(b => role == "mod" ? b.StartsWith("moderator/") || b.StartsWith("lead_moderator/") || b == "yt-moderator" : b.StartsWith("vip/")) == true; // Twitch lead moderators carry their own badge
     }
 
+    ToolStripMenuItem ModAction(ChatSource src, ChatMessage m, string text, ModKind kind, int seconds, string done, bool confirm = false)
+    {
+        var blocked = src.ModerationBlocked(kind, m);
+        if (blocked == null && m.PlatformId == "twitch" && IsRole(m, "mod") && kind is ModKind.Timeout or ModKind.Ban) blocked = "Twitch refuse d'exclure un modérateur : retire d'abord son rôle de modérateur";
+        var item = new ToolStripMenuItem(blocked == null ? text : text + " (indisponible)") { Enabled = blocked == null, ToolTipText = blocked };
+        item.Click += async (_, _) =>
+        {
+            if (confirm && MessageBox.Show(this, $"{text} {m.Author} sur {PlatformName(m.PlatformId)} ?", "Modération", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            try
+            {
+                await src.ModerateAsync(kind, m, seconds, CancellationToken.None);
+                if (kind is ModKind.Mod or ModKind.Unmod) roles[$"{m.PlatformId}:{m.UserId}:mod"] = kind == ModKind.Mod;
+                if (kind is ModKind.Vip or ModKind.Unvip) roles[$"{m.PlatformId}:{m.UserId}:vip"] = kind == ModKind.Vip;
+                AddSystem($"{PlatformName(m.PlatformId)} : {m.Author} {done}");
+            }
+            catch (Exception e)
+            {
+                RunLog.Write($"modération {kind} {m.Author} : {e.Message}");
+                AddSystem($"Modération impossible ({PlatformName(m.PlatformId)}, {m.Author}) : {e.Message}");
+            }
+        };
+        return item;
+    }
+
+    // hover buttons of the chat view: same actions as the right-click menu
+    void OnModClicked(ChatMessage m, string id, Point screen)
+    {
+        var src = sources.FirstOrDefault(s => s.PlatformId == m.PlatformId);
+        if (src == null) return;
+        if (id == "menu") { ShowAuthorMenu(m, view.PointToClient(screen)); return; }
+        var item = m.Kind == "automod" ? null : id switch
+        {
+            "delete" => ModAction(src, m, "Supprimer le message", ModKind.Delete, 0, "message supprimé"),
+            "timeout" => ModAction(src, m, "Exclure 10 minutes", ModKind.Timeout, 600, "exclu pour 10 minutes"),
+            _ => ModAction(src, m, "Bannir définitivement", ModKind.Ban, 0, "banni", confirm: true),
+        };
+        if (item == null) { ShowAuthorMenu(m, view.PointToClient(screen)); return; } // held message: allow / deny live in the menu
+        if (!item.Enabled) { AddSystem($"{PlatformName(m.PlatformId)} : impossible ({item.ToolTipText})."); return; }
+        item.PerformClick();
+    }
+
     void ShowAuthorMenu(ChatMessage m, Point at)
     {
         var menu = new ContextMenuStrip { ShowItemToolTips = true };
@@ -505,29 +548,7 @@ sealed class ChatWindow : Form
             menu.Items.Add(new ToolStripSeparator());
             bool modNow = IsRole(m, "mod");
             bool held = m.Kind == "automod";
-            ToolStripMenuItem Action(string text, ModKind kind, int seconds, string done, bool confirm = false)
-            {
-                var blocked = src.ModerationBlocked(kind, m);
-                if (blocked == null && m.PlatformId == "twitch" && modNow && kind is ModKind.Timeout or ModKind.Ban) blocked = "Twitch refuse d'exclure un modérateur : retire d'abord son rôle de modérateur";
-                var item = new ToolStripMenuItem(blocked == null ? text : text + " (indisponible)") { Enabled = blocked == null, ToolTipText = blocked };
-                item.Click += async (_, _) =>
-                {
-                    if (confirm && MessageBox.Show(this, $"{text} {m.Author} sur {PlatformName(m.PlatformId)} ?", "Modération", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-                    try
-                    {
-                        await src.ModerateAsync(kind, m, seconds, CancellationToken.None);
-                        if (kind is ModKind.Mod or ModKind.Unmod) roles[$"{m.PlatformId}:{m.UserId}:mod"] = kind == ModKind.Mod;
-                        if (kind is ModKind.Vip or ModKind.Unvip) roles[$"{m.PlatformId}:{m.UserId}:vip"] = kind == ModKind.Vip;
-                        AddSystem($"{PlatformName(m.PlatformId)} : {m.Author} {done}");
-                    }
-                    catch (Exception e)
-                    {
-                        RunLog.Write($"modération {kind} {m.Author} : {e.Message}");
-                        AddSystem($"Modération impossible ({PlatformName(m.PlatformId)}, {m.Author}) : {e.Message}");
-                    }
-                };
-                return item;
-            }
+            ToolStripMenuItem Action(string text, ModKind kind, int seconds, string done, bool confirm = false) => ModAction(src, m, text, kind, seconds, done, confirm);
             if (held)
             {
                 menu.Items.Add(Action("Autoriser le message", ModKind.Allow, 0, "message autorisé"));

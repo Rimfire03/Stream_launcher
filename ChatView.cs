@@ -364,11 +364,63 @@ sealed class ChatView : Control
         return (m, first >= 0 ? first : pieces.Count - 1);
     }
 
+    // ---- moderation buttons: shown on the row under the mouse (delete, timeout 10 min, ban, full menu)
+    public Func<ChatMessage, bool>? CanModerate; // set by the window: false for own messages, system rows, platforms without a source
+    public event Action<ChatMessage, string, Point>? ModClicked; // "delete" | "timeout" | "ban" | "menu"
+    static readonly (string Glyph, string Id, string Tip)[] ModButtons = { ("🗑", "delete", "Supprimer le message"), ("⏱", "timeout", "Exclure 10 minutes"), ("🚫", "ban", "Bannir"), ("⋯", "menu", "Plus d'actions") };
+    const int ModW = 24, ModH = 20;
+    ChatMessage? hover;
+    Font? modFont;
+    readonly ToolTip modTip = new();
+
+    (ChatMessage M, int Y)? RowAt(int py)
+    {
+        int y = -offset;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (py >= y && py < y + heights[i]) return (items[i], y);
+            y += heights[i];
+        }
+        return null;
+    }
+
+    bool Moderable(ChatMessage m) => CanModerate?.Invoke(m) == true;
+
+    Rectangle ModRect(int rowTop, int k) => new(Wide - 6 - (ModButtons.Length - k) * (ModW + 2), rowTop + 2, ModW, ModH);
+
+    int ModHit(Point pt)
+    {
+        if (RowAt(pt.Y) is not { } r || !Moderable(r.M)) return -1;
+        for (int k = 0; k < ModButtons.Length; k++) if (ModRect(r.Y, k).Contains(pt)) return k;
+        return -1;
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (hover != null) { hover = null; Invalidate(); }
+    }
+
+    void DrawModButtons(Graphics g)
+    {
+        if (hover == null || RowAt(PointToClient(MousePosition).Y) is not { } r || r.M != hover || !Moderable(hover)) return;
+        modFont ??= new Font("Segoe UI Emoji", 9f);
+        var over = ModHit(PointToClient(MousePosition));
+        for (int k = 0; k < ModButtons.Length; k++)
+        {
+            var rc = ModRect(r.Y, k);
+            using (var b = new SolidBrush(k == over ? ColorTranslator.FromHtml("#3A3A44") : ColorTranslator.FromHtml("#26262C"))) g.FillRectangle(b, rc);
+            using (var p = new Pen(ColorTranslator.FromHtml("#45454F"))) g.DrawRectangle(p, rc.X, rc.Y, rc.Width - 1, rc.Height - 1);
+            TextRenderer.DrawText(g, ModButtons[k].Glyph, modFont, rc, ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         Focus();
         if (e.Button != MouseButtons.Left) return;
+        if (ModHit(e.Location) >= 0) return; // a click on a button never starts a selection
         if (HitTest(e.Location) is { } h) { anchorM = caretM = h.M; anchorK = caretK = h.K; selecting = true; Capture = true; }
         Invalidate();
     }
@@ -376,7 +428,15 @@ sealed class ChatView : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (!selecting) return;
+        if (!selecting)
+        {
+            var row = RowAt(e.Y)?.M;
+            int k = ModHit(e.Location);
+            if (row != hover || k >= 0) { hover = row; Invalidate(); } // k >= 0: repaint the highlighted button
+            modTip.SetToolTip(this, k >= 0 ? ModButtons[k].Tip : null);
+            Cursor = k >= 0 ? Cursors.Hand : Cursors.Default;
+            return;
+        }
         if (e.Y < 0) offset = Math.Clamp(offset - 20, 0, MaxOffset); // dragging past an edge scrolls
         else if (e.Y > ClientSize.Height) offset = Math.Clamp(offset + 20, 0, MaxOffset);
         if (HitTest(e.Location) is { } h) { caretM = h.M; caretK = h.K; }
@@ -423,6 +483,11 @@ sealed class ChatView : Control
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left && !selecting && ModHit(e.Location) is >= 0 and var mk && RowAt(e.Y) is { } mr)
+        {
+            ModClicked?.Invoke(mr.M, ModButtons[mk].Id, PointToScreen(e.Location));
+            return;
+        }
         if (e.Button == MouseButtons.Left && selecting) { selecting = false; Capture = false; if (Range() == null) anchorM = caretM = null; Invalidate(); }
         if (e.Button != MouseButtons.Right) return;
         int y = -offset;
@@ -591,6 +656,7 @@ sealed class ChatView : Control
             if (y + heights[i] > 0) DrawRow(g, items[i], new Rectangle(0, y, Wide, heights[i]), i);
             y += heights[i];
         }
+        DrawModButtons(g);
     }
 
     void DrawRow(Graphics g, ChatMessage m, Rectangle r, int idx)
