@@ -653,7 +653,18 @@ sealed class ChatView : Control
         int y = -offset;
         for (int i = 0; i < items.Count && y < ClientSize.Height; i++)
         {
-            if (y + heights[i] > 0) DrawRow(g, items[i], new Rectangle(0, y, Wide, heights[i]), i);
+            if (y + heights[i] > 0)
+            {
+                DrawRow(g, items[i], new Rectangle(0, y, Wide, heights[i]), i);
+                if (IsStruck(items[i])) // deleted: dim the row and cross out its first line
+                {
+                    using var veil = new SolidBrush(Color.FromArgb(150, BackColor));
+                    g.FillRectangle(veil, 0, y, Wide, heights[i]);
+                    using var pen = new Pen(Color.FromArgb(170, Ui.Muted));
+                    int ly = y + Hdr(items[i]) + 3 + bodyH / 2;
+                    g.DrawLine(pen, Gut, ly, Wide - Pad, ly);
+                }
+            }
             y += heights[i];
         }
         DrawModButtons(g);
@@ -669,7 +680,7 @@ sealed class ChatView : Control
             "message" => Color.Transparent, "gif" => ColorTranslator.FromHtml("#3B6FD4"),
             "highlight" => ColorTranslator.FromHtml("#9146FF"), "bits" or "superchat" or "sticker" => ColorTranslator.FromHtml("#E0A030"),
             "reward" => ColorTranslator.FromHtml("#2EB8A6"), "raid" => ColorTranslator.FromHtml("#D9822B"), "follow" => ColorTranslator.FromHtml("#2E9D5B"),
-            "hype" => ColorTranslator.FromHtml("#E8590C"), "poll" => ColorTranslator.FromHtml("#4C6EF5"), "prediction" => ColorTranslator.FromHtml("#9B59D0"), "automod" => ColorTranslator.FromHtml("#D64535"), _ => ColorTranslator.FromHtml("#E0508A"),
+            "hype" => ColorTranslator.FromHtml("#E8590C"), "poll" => ColorTranslator.FromHtml("#4C6EF5"), "prediction" => ColorTranslator.FromHtml("#9B59D0"), "automod" => ColorTranslator.FromHtml("#D64535"), "moderation" => ColorTranslator.FromHtml("#7C8798"), _ => ColorTranslator.FromHtml("#E0508A"),
         };
         using (var bg = new SolidBrush(special ? Color.FromArgb(40, accent) : m.Mine ? ColorTranslator.FromHtml("#17141F") : BackColor)) g.FillRectangle(bg, r);
         if (special) using (var bar = new SolidBrush(accent)) g.FillRectangle(bar, r.X, r.Y, 3, r.Height);
@@ -795,6 +806,19 @@ sealed class ChatView : Control
         }
         return false;
     }
+
+    // messages deleted by a moderator (or sent by a user who was banned): kept in the list, drawn dimmed
+    readonly HashSet<string> struck = new();
+
+    public void MarkModerated(ChatMessage mod)
+    {
+        if (mod.MessageId is { Length: > 0 }) struck.Add(mod.PlatformId + ":" + mod.MessageId);
+        if (mod.UserId is { Length: > 0 })
+            foreach (var m in all) if (m.PlatformId == mod.PlatformId && m.UserId == mod.UserId && m.MessageId != null) struck.Add(m.PlatformId + ":" + m.MessageId);
+        Invalidate();
+    }
+
+    bool IsStruck(ChatMessage m) => m.MessageId != null && m.Kind != "moderation" && struck.Contains(m.PlatformId + ":" + m.MessageId);
 
     public void AddMessage(ChatMessage m)
     {

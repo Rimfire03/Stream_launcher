@@ -122,7 +122,7 @@ sealed class ChatWindow : Form
         FormClosing += (_, _) => { if (store.ChatFontSize != view.FontSize) { store.ChatFontSize = view.FontSize; store.Save(); } }; // belt and braces: the size in use is always the one kept
         view.AuthorRightClicked += ShowAuthorMenu;
         view.ModClicked += OnModClicked;
-        view.CanModerate = m => !m.Mine && !m.System && m.PlatformId != "system" && sources.Any(s => s.PlatformId == m.PlatformId);
+        view.CanModerate = m => !m.Mine && !m.System && m.Kind != "moderation" && m.PlatformId != "system" && sources.Any(s => s.PlatformId == m.PlatformId);
         foreach (var s in sources)
         {
             s.Message += m => OnUi(() => Append(m));
@@ -197,7 +197,14 @@ sealed class ChatWindow : Form
         if (InvokeRequired) { OnUi(() => Append(m)); return; } // always written from the UI thread, one message at a time
         try
         {
-            if (store.ChatOff.Contains(m.PlatformId) || !ChatKinds.Shown(m.PlatformId, m.Kind)) return;
+            if (store.ChatOff.Contains(m.PlatformId)) return;
+            if (m.Kind == "moderation")
+            {
+                view.MarkModerated(m); // the deleted / banned user's messages are crossed out even when the row below is hidden
+                ownMod.RemoveAll(o => (DateTime.Now - o.At).TotalSeconds > 20);
+                if (ownMod.RemoveAll(o => o.Platform == m.PlatformId && (o.MessageId != null && o.MessageId == m.MessageId || o.UserId != null && o.UserId == m.UserId)) > 0) return; // my own action: already announced by AddSystem
+            }
+            if (!ChatKinds.Shown(m.PlatformId, m.Kind)) return;
             if (IsEchoOfSent(m)) return;
             view.AddMessage(m);
             foreach (var h in histories) if (h.Matches(m)) h.Add(m);
@@ -206,6 +213,8 @@ sealed class ChatWindow : Form
         }
         catch (Exception e) { RunLog.Write("chat : affichage impossible : " + e); }
     }
+
+    readonly List<(string Platform, string? MessageId, string? UserId, DateTime At)> ownMod = new(); // my moderation actions: the platform echoes them back, shown once
 
     string? sentText;
     DateTime sentAt;
@@ -505,6 +514,8 @@ sealed class ChatWindow : Form
             try
             {
                 await src.ModerateAsync(kind, m, seconds, CancellationToken.None);
+                if (kind == ModKind.Delete) ownMod.Add((m.PlatformId, m.MessageId, null, DateTime.Now));
+                else if (kind is ModKind.Timeout or ModKind.Ban) ownMod.Add((m.PlatformId, null, m.UserId, DateTime.Now));
                 if (kind is ModKind.Mod or ModKind.Unmod) roles[$"{m.PlatformId}:{m.UserId}:mod"] = kind == ModKind.Mod;
                 if (kind is ModKind.Vip or ModKind.Unvip) roles[$"{m.PlatformId}:{m.UserId}:vip"] = kind == ModKind.Vip;
                 AddSystem($"{PlatformName(m.PlatformId)} : {m.Author} {done}");

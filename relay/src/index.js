@@ -8,6 +8,7 @@ const EVENTS = new Set([
   "channel.subscription.renewal",
   "channel.subscription.gifts",
   "channel.reward.redemption.updated",
+  "moderation.banned",
 ]);
 const MAX_AGE_MS = 10 * 60 * 1000; // older signed messages are replays
 

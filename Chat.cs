@@ -32,15 +32,15 @@ static class ChatKinds
             ("badges", "Badges des utilisateurs"), ("emotes", "Emotes (images)"), ("highlight", "Messages mis en avant"), ("bits", "Cheers (bits)"),
             ("reward", "Messages de récompense de points de chaîne"), ("sub", "Abonnements et réabonnements"),
             ("gift", "Abonnements offerts"), ("raid", "Raids"), ("gif", "Messages avec un lien GIF"),
-            ("follow", "Nouveaux followers"), ("hype", "Hype train"), ("poll", "Sondages"), ("prediction", "Prédictions"), ("automod", "Messages retenus par AutoMod"),
+            ("follow", "Nouveaux followers"), ("hype", "Hype train"), ("poll", "Sondages"), ("prediction", "Prédictions"), ("automod", "Messages retenus par AutoMod"), ("moderation", "Actions de modération (bans, suppressions)"),
         },
         ["kick"] = new[]
         {
-            ("emotes", "Emotes (images)"), ("reward", "Récompenses de points"), ("sub", "Abonnements"), ("gift", "Abonnements offerts"), ("gif", "Messages avec un lien GIF"), ("follow", "Nouveaux followers"),
+            ("emotes", "Emotes (images)"), ("reward", "Récompenses de points"), ("sub", "Abonnements"), ("gift", "Abonnements offerts"), ("gif", "Messages avec un lien GIF"), ("follow", "Nouveaux followers"), ("moderation", "Actions de modération (bans)"),
         },
         ["youtube"] = new[]
         {
-            ("superchat", "Super Chats"), ("sticker", "Super Stickers"), ("member", "Nouveaux membres et jalons"), ("gift", "Adhésions offertes"),
+            ("superchat", "Super Chats"), ("sticker", "Super Stickers"), ("member", "Nouveaux membres et jalons"), ("gift", "Adhésions offertes"), ("moderation", "Actions de modération (bans, suppressions)"),
         },
     };
 
@@ -354,6 +354,8 @@ sealed class TwitchChatSource : ChatSource
 
     static readonly Regex Irc = new(@"^(?:@(?<tags>\S+) )?(?::(?<prefix>\S+) )?(?<cmd>[A-Z]+) (?<rest>.*)$", RegexOptions.Compiled);
 
+    public static string DurationText(int s) => s >= 86400 ? $"{s / 86400} j" : s >= 3600 ? $"{s / 3600} h" : s >= 60 ? $"{s / 60} min" : $"{s} s";
+
     static string Unescape(string v) => v.Replace(@"\s", " ").Replace(@"\:", ";").Replace(@"\r", "").Replace(@"\n", " ").Replace(@"\\", @"\");
 
     /// <summary>"@display-name=Bob;color=#FF0000 :bob!bob@bob.tmi.twitch.tv PRIVMSG #chan :hello" (or USERNOTICE) -> message</summary>
@@ -362,7 +364,7 @@ sealed class TwitchChatSource : ChatSource
         var m = Irc.Match(line);
         if (!m.Success) return null;
         var cmd = m.Groups["cmd"].Value;
-        if (cmd != "PRIVMSG" && cmd != "USERNOTICE") return null;
+        if (cmd is not ("PRIVMSG" or "USERNOTICE" or "CLEARMSG" or "CLEARCHAT")) return null;
         var tags = m.Groups["tags"].Value.Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(t => t.Split('=', 2)).Where(a => a.Length == 2).ToDictionary(a => a[0], a => Unescape(a[1]));
         string Tag(string k) => tags.TryGetValue(k, out var v) ? v : "";
@@ -372,6 +374,13 @@ sealed class TwitchChatSource : ChatSource
         var rest = m.Groups["rest"].Value;
         int at = rest.IndexOf(" :", StringComparison.Ordinal);
         var text = at >= 0 ? rest[(at + 2)..] : "";
+        if (cmd == "CLEARMSG") // a moderator deleted a message (the tags carry the id of the deleted one; Twitch does not say who deleted it)
+            return new ChatMessage(DateTime.Now, "twitch", name, "message supprimé : " + text, Kind: "moderation", Extra: "Modération", MessageId: Tag("target-msg-id"));
+        if (cmd == "CLEARCHAT") // text = the banned user's login; empty = the whole chat was cleared
+        {
+            if (text == "") return new ChatMessage(DateTime.Now, "twitch", "Chat", "vidé par un modérateur", Kind: "moderation", Extra: "Modération");
+            return new ChatMessage(DateTime.Now, "twitch", text, int.TryParse(Tag("ban-duration"), out var secs) ? "exclu " + DurationText(secs) : "banni", Kind: "moderation", Extra: "Modération", UserId: Tag("target-user-id"));
+        }
         var badges = Tag("badges") == "" ? null : Tag("badges").Split(',', StringSplitOptions.RemoveEmptyEntries);
         int shift = 0;
         if (text.StartsWith("\u0001ACTION ") && text.EndsWith("\u0001")) { text = "/me " + text[8..^1]; shift = 4; }
@@ -446,7 +455,7 @@ sealed class KickChatSource : ChatSource
 {
     // the relay address is filled in after "wrangler deploy" (see relay/README.md)
     const string RelayUrl = "wss://streamlauncher-kick-relay.slide598.workers.dev/ws";
-    static readonly string[] Events = { "chat.message.sent", "channel.subscription.new", "channel.subscription.renewal", "channel.subscription.gifts", "channel.reward.redemption.updated", "channel.followed" };
+    static readonly string[] Events = { "chat.message.sent", "channel.subscription.new", "channel.subscription.renewal", "channel.subscription.gifts", "channel.reward.redemption.updated", "channel.followed", "moderation.banned" };
 
     public override string PlatformId => "kick";
     public override bool CanSend => P.Connected && P.HasScope("chat:write");
@@ -606,6 +615,13 @@ sealed class KickChatSource : ChatSource
                     var reward = r.GetProperty("reward");
                     var input = r.TryGetProperty("user_input", out var ui) ? ui.GetString() : "";
                     return new ChatMessage(DateTime.Now, "kick", User("redeemer"), $"{reward.GetProperty("title").GetString()} {input}".Trim(), null, Kind: "reward", Extra: "Récompense");
+                case "moderation.banned":
+                    var meta = r.TryGetProperty("metadata", out var mt) && mt.ValueKind == JsonValueKind.Object ? mt : default;
+                    string? Iso(string p) => meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                    var how = DateTime.TryParse(Iso("expires_at"), out var until) ? "exclu " + TwitchChatSource.DurationText((int)Math.Max(60, (until.ToUniversalTime() - DateTime.UtcNow).TotalSeconds + 5)) : "banni";
+                    var why = Iso("reason") is { Length: > 0 } reason ? $" ({reason})" : "";
+                    return new ChatMessage(DateTime.Now, "kick", User("banned_user"), $"{how} par {User("moderator")}{why}", null, Kind: "moderation", Extra: "Modération",
+                        UserId: r.TryGetProperty("banned_user", out var bu) && bu.ValueKind == JsonValueKind.Object && bu.TryGetProperty("user_id", out var bid) && bid.ValueKind == JsonValueKind.Number ? bid.GetInt64().ToString() : null);
                 case "channel.followed":
                     return new ChatMessage(DateTime.Now, "kick", User("follower"), "suit la chaîne", null, Kind: "follow", Extra: "Follow");
                 case "channel.subscription.new":
@@ -692,6 +708,14 @@ sealed class YouTubeChatSource : ChatSource
             case "textMessageEvent":
                 var text = sn.GetProperty("displayMessage").GetString() ?? "";
                 return new ChatMessage(DateTime.Now, "youtube", author, text, Kind: ChatKinds.GifLink.IsMatch(text) ? "gif" : "message", Badges: ytBadges, UserId: authorId, MessageId: itemId);
+            case "messageDeletedEvent": // author = the moderator
+                return new ChatMessage(DateTime.Now, "youtube", author, "a supprimé un message", Kind: "moderation", Extra: "Modération", MessageId: D("messageDeletedDetails", "deletedMessageId"));
+            case "userBannedEvent":
+                var ban = sn.TryGetProperty("userBannedDetails", out var ubd) ? ubd : default;
+                var banned = ban.ValueKind == JsonValueKind.Object && ban.TryGetProperty("bannedUserDetails", out var bud) ? bud : default;
+                string B(string p) => banned.ValueKind == JsonValueKind.Object && banned.TryGetProperty(p, out var v) ? v.GetString() ?? "" : "";
+                var secs = ban.ValueKind == JsonValueKind.Object && ban.TryGetProperty("banDurationSeconds", out var bd) && long.TryParse(bd.ToString(), out var s) ? (int)s : 0;
+                return new ChatMessage(DateTime.Now, "youtube", B("displayName") is { Length: > 0 } bn ? bn : "?", (secs > 0 ? "exclu " + TwitchChatSource.DurationText(secs) : "banni") + " par " + author, Kind: "moderation", Extra: "Modération", UserId: B("channelId"));
             case "superChatEvent":
                 return new ChatMessage(DateTime.Now, "youtube", author, D("superChatDetails", "userComment"), Kind: "superchat", Extra: D("superChatDetails", "amountDisplayString") + " Super Chat");
             case "superStickerEvent":
