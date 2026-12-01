@@ -81,6 +81,7 @@ class StreamingStore
     public bool ChatSoundOn { get; set; } = true;
     public int ChatSoundDelay { get; set; } = 60;
     public string ChatSoundFile { get; set; } = ""; // empty = the sound shipped with the application
+    public string ChatSoundDevice { get; set; } = ""; // name of the audio output for chat sounds, empty = Windows default
     public List<string> ChatExcluded { get; set; } = new(); // users (bots...) that never trigger the sound
     /// <summary>local estimate of the YouTube quota used today</summary>
     public string YtQuotaDay { get; set; } = "";

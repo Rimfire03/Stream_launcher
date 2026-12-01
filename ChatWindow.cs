@@ -1,4 +1,5 @@
 using System.Media;
+using System.Runtime.InteropServices;
 
 /// <summary>Unified chat window: every connected platform in one stream; a click on a platform logo switches it off or on;
 /// a message typed here is written on every platform that is switched on.</summary>
@@ -598,7 +599,7 @@ sealed class ChatWindow : Form
     {
         if (store.ChatExcluded.Any(u => u.Trim().Equals(m.Author, StringComparison.OrdinalIgnoreCase))) return;
         var now = DateTime.Now;
-        if (store.ChatSoundOn && (now - lastActivity).TotalSeconds >= Math.Max(1, store.ChatSoundDelay)) ChatSound.Play(store.ChatSoundFile);
+        if (store.ChatSoundOn && (now - lastActivity).TotalSeconds >= Math.Max(1, store.ChatSoundDelay)) ChatSound.Play(store.ChatSoundFile, store.ChatSoundDevice);
         lastActivity = now;
     }
 
@@ -664,19 +665,55 @@ static class ChatSound
 {
     public static int PlayCount; // sounds started since launch (tests)
 
-    public static void Play(string customFile)
+    /// <param name="device">name of the output (see Devices), empty = Windows default</param>
+    public static void Play(string customFile, string device = "")
     {
         Interlocked.Increment(ref PlayCount);
-        _ = Task.Run(() => PlayNow(customFile));
+        _ = Task.Run(() => PlayNow(customFile, device));
     }
 
-    static void PlayNow(string customFile)
+    /// <summary>names of the audio outputs (Windows cuts them to 31 characters)</summary>
+    public static List<string> Devices()
+    {
+        var l = new List<string>();
+        try
+        {
+            for (int i = 0, n = waveOutGetNumDevs(); i < n; i++)
+                if (waveOutGetDevCapsW((IntPtr)i, out var caps, Marshal.SizeOf<WaveOutCaps>()) == 0) l.Add(caps.Name); // same numbering as WaveOutEvent.DeviceNumber
+        }
+        catch { }
+        return l;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct WaveOutCaps
+    {
+        public ushort Mid, Pid; public uint Version;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+        public uint Formats; public ushort Channels, Reserved; public uint Support;
+    }
+
+    [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveOutGetDevCapsW(IntPtr id, out WaveOutCaps caps, int size);
+
+    static void PlayNow(string customFile, string device)
     {
         try
         {
-            if (customFile != "" && File.Exists(customFile)) { using var p = new SoundPlayer(customFile); p.PlaySync(); return; }
-            using var s = typeof(ChatSound).Assembly.GetManifestResourceStream("chat-default.wav");
-            if (s != null) { using var p = new SoundPlayer(s); p.PlaySync(); }
+            Stream? s = customFile != "" && File.Exists(customFile) ? File.OpenRead(customFile) : typeof(ChatSound).Assembly.GetManifestResourceStream("chat-default.wav");
+            if (s == null) return;
+            using (s)
+            {
+                int dev = device == "" ? -1 : Devices().IndexOf(device); // -1 = default output; also used when the chosen one is unplugged
+                if (dev < 0) { using var p = new SoundPlayer(s); p.PlaySync(); return; }
+                using var reader = new NAudio.Wave.WaveFileReader(s);
+                using var output = new NAudio.Wave.WaveOutEvent { DeviceNumber = dev };
+                using var done = new ManualResetEventSlim();
+                output.PlaybackStopped += (_, _) => done.Set();
+                output.Init(reader);
+                output.Play();
+                done.Wait(TimeSpan.FromSeconds(30));
+            }
         }
         catch (Exception e) { RunLog.Write("son du chat : " + e.Message); }
     }
@@ -689,6 +726,9 @@ sealed class ChatSettingsDialog : Form
     readonly CheckBox soundOn = new() { Text = "Jouer un son quand un message arrive après un moment de silence", AutoSize = true };
     readonly NumericUpDown delay = new() { Minimum = 1, Maximum = 3600, Width = 70 };
     readonly TextBox file = new() { ReadOnly = true, Width = 300 };
+    const string DefaultDevice = "Sortie par défaut de Windows";
+    readonly ComboBox device = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
+    string DeviceName() => device.SelectedItem as string is { } d && d != DefaultDevice ? d : "";
     readonly TextBox excluded = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 440, Height = 90 };
     readonly Dictionary<string, CheckBox> kinds = new();
 
@@ -714,7 +754,7 @@ sealed class ChatSettingsDialog : Form
             if (o.ShowDialog(this) == DialogResult.OK) file.Text = o.FileName;
         });
         var reset = Ui.Btn("Son par défaut", Ui.Kind.Ghost, (_, _) => file.Text = "");
-        var test = Ui.Btn("▶ Tester", Ui.Kind.Secondary, (_, _) => ChatSound.Play(file.Text));
+        var test = Ui.Btn("▶ Tester", Ui.Kind.Secondary, (_, _) => ChatSound.Play(file.Text, DeviceName()));
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
         var delayRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         delayRow.Controls.AddRange(new Control[] { new Label { Text = "Silence minimum (secondes) :", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, delay });
@@ -727,6 +767,13 @@ sealed class ChatSettingsDialog : Form
         flow.Controls.Add(delayRow);
         flow.Controls.Add(new Label { Text = "Le son joué par défaut est celui de l'application ; choisis un fichier .wav pour le remplacer (laisse vide pour le défaut).", AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = Ui.Muted, Font = Ui.Small, Margin = new Padding(0, 10, 0, 2) });
         flow.Controls.Add(fileRow);
+        device.Items.Add(DefaultDevice);
+        device.Items.AddRange(ChatSound.Devices().ToArray());
+        if (store.ChatSoundDevice != "" && !device.Items.Contains(store.ChatSoundDevice)) device.Items.Add(store.ChatSoundDevice); // chosen earlier, unplugged now: kept
+        device.SelectedItem = store.ChatSoundDevice == "" ? DefaultDevice : store.ChatSoundDevice;
+        var deviceRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
+        deviceRow.Controls.AddRange(new Control[] { new Label { Text = "Sortie audio :", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, device });
+        flow.Controls.Add(deviceRow);
         flow.Controls.Add(btnRow);
         flow.Controls.Add(new Label { Text = "Utilisateurs exclus (un par ligne : bots, comptes dont les messages ne doivent pas déclencher le son) :", AutoSize = true, MaximumSize = new Size(440, 0), Font = Ui.Bold, Margin = new Padding(0, 14, 0, 2) });
         flow.Controls.Add(excluded);
@@ -775,6 +822,7 @@ sealed class ChatSettingsDialog : Form
         store.ChatSoundOn = soundOn.Checked;
         store.ChatSoundDelay = (int)delay.Value;
         store.ChatSoundFile = file.Text;
+        store.ChatSoundDevice = DeviceName();
         store.ChatExcluded = excluded.Text.Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         bool IsEvent(string key) => ChatKinds.EventKinds.Contains(key[(key.IndexOf(':') + 1)..]);
         store.ChatHidden = kinds.Where(k => !k.Value.Checked && !IsEvent(k.Key)).Select(k => k.Key).ToList();

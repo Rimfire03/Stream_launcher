@@ -135,7 +135,7 @@ static class ConfigBackup
         {
             Favorites = live.Favorites, History = live.History, Skipped = live.Skipped,
             ChatOff = live.ChatOff, ChatHidden = live.ChatHidden, ChatShown = live.ChatShown, ChatFontSize = live.ChatFontSize,
-            ChatSoundOn = live.ChatSoundOn, ChatSoundDelay = live.ChatSoundDelay, ChatSoundFile = live.ChatSoundFile, ChatExcluded = live.ChatExcluded,
+            ChatSoundOn = live.ChatSoundOn, ChatSoundDelay = live.ChatSoundDelay, ChatSoundFile = live.ChatSoundFile, ChatSoundDevice = live.ChatSoundDevice, ChatExcluded = live.ChatExcluded,
         };
         var bundle = new Bundle
         {
@@ -175,7 +175,7 @@ static class ConfigBackup
         var s = StreamingStore.Current;
         s.Favorites = b.Streaming.Favorites; s.History = b.Streaming.History; s.Skipped = b.Streaming.Skipped;
         s.ChatOff = b.Streaming.ChatOff; s.ChatHidden = b.Streaming.ChatHidden; s.ChatShown = b.Streaming.ChatShown; s.ChatFontSize = b.Streaming.ChatFontSize;
-        s.ChatSoundOn = b.Streaming.ChatSoundOn; s.ChatSoundDelay = b.Streaming.ChatSoundDelay; s.ChatSoundFile = b.Streaming.ChatSoundFile; s.ChatExcluded = b.Streaming.ChatExcluded;
+        s.ChatSoundOn = b.Streaming.ChatSoundOn; s.ChatSoundDelay = b.Streaming.ChatSoundDelay; s.ChatSoundFile = b.Streaming.ChatSoundFile; s.ChatSoundDevice = b.Streaming.ChatSoundDevice; s.ChatExcluded = b.Streaming.ChatExcluded;
         s.Save();
     }
 }

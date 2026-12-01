@@ -10,7 +10,7 @@
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <Product>Stream Launcher</Product>
     <Company>TomLine prod&amp;co</Company>
-    <Version>1.0.39</Version>
+    <Version>1.0.40</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FlaUI.UIA3" Version="4.0.0" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <EmbeddedResource Include="assets\LaunchStub.exe" LogicalName="LaunchStub.exe" />
     <EmbeddedResource Include="assets\devlog.txt" LogicalName="devlog.txt" />
