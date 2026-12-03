@@ -778,6 +778,11 @@ sealed class ChatView : Control
 
     const int MergeSeconds = 120;
 
+    static readonly System.Text.RegularExpressions.Regex Link = new(@"https?://\S+", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>same text, links apart: a bot posting on every platform gives each one its own tracking link (instream.ly/xxx)</summary>
+    static bool SameText(string a, string b) => Link.Replace(a.Trim(), "<link>").Equals(Link.Replace(b.Trim(), "<link>"), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>same text within 2 min on another platform: the earlier row gets this platform's logo instead of a second row</summary>
     bool MergeDuplicate(ChatMessage m)
     {
@@ -786,7 +791,7 @@ sealed class ChatView : Control
         {
             var p = all[i];
             if ((m.Time - p.Time).TotalSeconds > MergeSeconds) break; // platforms can be late (announcements, echo of a message sent from here)
-            if (p.Kind != "message" || p.System || p.GifUrl != null || !p.Text.Trim().Equals(m.Text.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            if (p.Kind != "message" || p.System || p.GifUrl != null || !SameText(p.Text, m.Text)) continue;
             if (p.Mine) return true; // the platform's echo of a message sent from this window: the "Moi" row already stands for it
             if (p.PlatformId == m.PlatformId || p.Also?.Contains(m.PlatformId) == true) continue;
             var n = p with { Also = (p.Also ?? Array.Empty<string>()).Append(m.PlatformId).ToArray() };
