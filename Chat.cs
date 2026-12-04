@@ -484,6 +484,7 @@ sealed class KickChatSource : ChatSource
         };
     }
 
+    DateTime lastLagLog = DateTime.MinValue;
     bool relayDown; // the user was told that the relay cannot be reached (told once, then once more when it is back)
 
     void Alert(string text) => Emit(new ChatMessage(DateTime.Now, "kick", "Stream Launcher", text, System: true));
@@ -546,6 +547,10 @@ sealed class KickChatSource : ChatSource
                     var data = doc.RootElement.GetProperty("data").GetRawText();
                     var m = type == "chat.message.sent" ? ParseMessage(data) : ParseEvent(type, data);
                     if (m != null) Emit(m);
+                    // delay diagnostic: Kick stamps each webhook payload; a big gap here means Kick (not the relay or the app) delivers late
+                    if (doc.RootElement.GetProperty("data").TryGetProperty("created_at", out var ca) && DateTime.TryParse(ca.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var sent)
+                        && (DateTime.UtcNow - sent).TotalSeconds > 20 && DateTime.UtcNow - lastLagLog > TimeSpan.FromMinutes(1))
+                    { lastLagLog = DateTime.UtcNow; RunLog.Write($"Kick : {type} reçu avec {(int)(DateTime.UtcNow - sent).TotalSeconds} s de retard (horodatage Kick {sent:HH:mm:ss} UTC)"); }
                 }
                 catch (JsonException) { }
             }
