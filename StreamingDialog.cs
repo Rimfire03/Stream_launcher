@@ -130,7 +130,20 @@ sealed class StreamingDialog : Form
 
     // ---- accounts ----
 
+    string accountsShown = "";
+
     void RebuildAccounts()
+    {
+        // the platforms raise StateChanged on every background check: rebuilding the rows each time made the page flash
+        if (Streaming.Platforms.Any(p => p.State == Health.Checking)) return; // transient state, the result will come
+        var sig = string.Join("|", Streaming.Platforms.Select(p => $"{p.Id},{p.Connected},{p.UserName},{p.State},{p.ReconnectReason},{p.Configured},{store.Skipped.Contains(p.Id)}"));
+        if (sig == accountsShown) return;
+        accountsShown = sig;
+        SuspendLayout();
+        try { RebuildAccountsNow(); } finally { ResumeLayout(true); }
+    }
+
+    void RebuildAccountsNow()
     {
         accounts.Controls.Clear();
         foreach (var p in Streaming.Platforms)
