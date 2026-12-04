@@ -45,8 +45,12 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/webhook") {
       const body = await request.text();
-      if (!(await verified(request, body))) return new Response("bad signature", { status: 401 });
       const type = request.headers.get("Kick-Event-Type") ?? "";
+      if (!(await verified(request, body))) {
+        console.log(`rejected ${type} header-ts=${request.headers.get("Kick-Event-Message-Timestamp")} now=${new Date().toISOString()}`);
+        return new Response("bad signature", { status: 401 });
+      }
+      try { const c = JSON.parse(body).created_at; console.log(`${type} created_at=${c} header-ts=${request.headers.get("Kick-Event-Message-Timestamp")} now=${new Date().toISOString()}`); } catch {}
       if (!EVENTS.has(type)) return new Response("ignored");
       let room;
       try { room = JSON.parse(body).broadcaster?.user_id; } catch {}
