@@ -824,9 +824,7 @@ sealed class ChatSettingsDialog : Form
         store.ChatSoundFile = file.Text;
         store.ChatSoundDevice = DeviceName();
         store.ChatExcluded = excluded.Text.Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        bool IsEvent(string key) => ChatKinds.EventKinds.Contains(key[(key.IndexOf(':') + 1)..]);
-        store.ChatHidden = kinds.Where(k => !k.Value.Checked && !IsEvent(k.Key)).Select(k => k.Key).ToList();
-        store.ChatShown = kinds.Where(k => k.Value.Checked && IsEvent(k.Key)).Select(k => k.Key).ToList();
+        store.ChatHidden = kinds.Where(k => !k.Value.Checked).Select(k => k.Key).ToList();
         store.Save();
     }
 }

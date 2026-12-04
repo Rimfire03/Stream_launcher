@@ -680,7 +680,7 @@ sealed class ChatView : Control
             "message" => Color.Transparent, "gif" => ColorTranslator.FromHtml("#3B6FD4"),
             "highlight" => ColorTranslator.FromHtml("#9146FF"), "bits" or "superchat" or "sticker" => ColorTranslator.FromHtml("#E0A030"),
             "reward" => ColorTranslator.FromHtml("#2EB8A6"), "raid" => ColorTranslator.FromHtml("#D9822B"), "follow" => ColorTranslator.FromHtml("#2E9D5B"),
-            "hype" => ColorTranslator.FromHtml("#E8590C"), "poll" => ColorTranslator.FromHtml("#4C6EF5"), "prediction" => ColorTranslator.FromHtml("#9B59D0"), "automod" => ColorTranslator.FromHtml("#D64535"), "moderation" => ColorTranslator.FromHtml("#7C8798"), _ => ColorTranslator.FromHtml("#E0508A"),
+            "hype" => ColorTranslator.FromHtml("#E8590C"), "poll" => ColorTranslator.FromHtml("#4C6EF5"), "prediction" => ColorTranslator.FromHtml("#9B59D0"), "automod" => ColorTranslator.FromHtml("#D64535"), "moderation" => ColorTranslator.FromHtml("#7C8798"), "announcement" => ColorTranslator.FromHtml("#8957E5"), _ => ColorTranslator.FromHtml("#E0508A"),
         };
         using (var bg = new SolidBrush(special ? Color.FromArgb(40, accent) : m.Mine ? ColorTranslator.FromHtml("#17141F") : BackColor)) g.FillRectangle(bg, r);
         if (special) using (var bar = new SolidBrush(accent)) g.FillRectangle(bar, r.X, r.Y, 3, r.Height);

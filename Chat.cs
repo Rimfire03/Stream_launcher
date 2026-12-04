@@ -31,12 +31,12 @@ static class ChatKinds
         {
             ("badges", "Badges des utilisateurs"), ("emotes", "Emotes (images)"), ("highlight", "Messages mis en avant"), ("bits", "Cheers (bits)"),
             ("reward", "Messages de récompense de points de chaîne"), ("sub", "Abonnements et réabonnements"),
-            ("gift", "Abonnements offerts"), ("raid", "Raids"), ("gif", "Messages avec un lien GIF"),
+            ("gift", "Abonnements offerts"), ("raid", "Raids"), ("announcement", "Annonces"), ("gif", "Messages avec un lien GIF"),
             ("follow", "Nouveaux followers"), ("hype", "Hype train"), ("poll", "Sondages"), ("prediction", "Prédictions"), ("automod", "Messages retenus par AutoMod"), ("moderation", "Actions de modération (bans, suppressions)"),
         },
         ["kick"] = new[]
         {
-            ("emotes", "Emotes (images)"), ("reward", "Récompenses de points"), ("sub", "Abonnements"), ("gift", "Abonnements offerts"), ("gif", "Messages avec un lien GIF"), ("follow", "Nouveaux followers"), ("moderation", "Actions de modération (bans)"),
+            ("emotes", "Emotes (images)"), ("reward", "Récompenses de points"), ("sub", "Abonnements"), ("gift", "Abonnements offerts"), ("gif", "Messages avec un lien GIF"), ("follow", "Nouveaux followers"), ("bits", "Kicks offerts"), ("moderation", "Actions de modération (bans)"),
         },
         ["youtube"] = new[]
         {
@@ -48,7 +48,7 @@ static class ChatKinds
     public static readonly HashSet<string> EventKinds = new() { "highlight", "bits", "reward", "sub", "gift", "raid", "follow", "hype", "poll", "prediction", "automod", "superchat", "sticker", "member" };
 
     public static bool Shown(string platformId, string kind) =>
-        kind == "message" || (EventKinds.Contains(kind) ? StreamingStore.Current.ChatShown.Contains(platformId + ":" + kind) : !StreamingStore.Current.ChatHidden.Contains(platformId + ":" + kind));
+        kind == "message" || !StreamingStore.Current.ChatHidden.Contains(platformId + ":" + kind); // events are shown too unless switched off (ChatShown is no longer used)
 
     public static readonly Regex GifLink = new(@"(giphy\.com|tenor\.com|\.gif(\?|$|\s))", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 }
@@ -393,6 +393,7 @@ sealed class TwitchChatSource : ChatSource
                 "sub" or "resub" or "extendsub" => ("sub", "Abonnement"),
                 "subgift" or "submysterygift" or "giftpaidupgrade" or "anongiftpaidupgrade" => ("gift", "Abonnement offert"),
                 "raid" => ("raid", "Raid"),
+                "announcement" => ("announcement", "Annonce"),
                 _ => ("", ""),
             };
             if (kind == "") return null; // announcements, rituals...
@@ -407,6 +408,7 @@ sealed class TwitchChatSource : ChatSource
                 "submysterygift" => $"offre {Tag("msg-param-mass-gift-count")} abonnements ({plan}) à la communauté",
                 "giftpaidupgrade" or "anongiftpaidupgrade" => "continue l'abonnement offert",
                 "raid" => $"raid avec {Tag("msg-param-viewerCount")} spectateurs",
+                "announcement" => "", // the announcement text is the message itself
                 _ => Tag("system-msg"),
             };
             int offset = sys == "" ? 0 : sys.Length + 3; // the viewer's own text comes after "<system text> : ", the emotes shift with it
@@ -455,7 +457,7 @@ sealed class KickChatSource : ChatSource
 {
     // the relay address is filled in after "wrangler deploy" (see relay/README.md)
     const string RelayUrl = "wss://streamlauncher-kick-relay.slide598.workers.dev/ws";
-    static readonly string[] Events = { "chat.message.sent", "channel.subscription.new", "channel.subscription.renewal", "channel.subscription.gifts", "channel.reward.redemption.updated", "channel.followed", "moderation.banned" };
+    static readonly string[] Events = { "chat.message.sent", "channel.subscription.new", "channel.subscription.renewal", "channel.subscription.gifts", "channel.reward.redemption.updated", "channel.followed", "moderation.banned", "kicks.gifted" };
 
     public override string PlatformId => "kick";
     public override bool CanSend => P.Connected && P.HasScope("chat:write");
@@ -622,6 +624,11 @@ sealed class KickChatSource : ChatSource
                     var why = Iso("reason") is { Length: > 0 } reason ? $" ({reason})" : "";
                     return new ChatMessage(DateTime.Now, "kick", User("banned_user"), $"{how} par {User("moderator")}{why}", null, Kind: "moderation", Extra: "Modération",
                         UserId: r.TryGetProperty("banned_user", out var bu) && bu.ValueKind == JsonValueKind.Object && bu.TryGetProperty("user_id", out var bid) && bid.ValueKind == JsonValueKind.Number ? bid.GetInt64().ToString() : null);
+                case "kicks.gifted": // payload: sender, gift { amount, name, message }
+                    var gift = r.GetProperty("gift");
+                    var amount = gift.TryGetProperty("amount", out var am) && am.ValueKind == JsonValueKind.Number ? am.GetInt32() : 0;
+                    var gmsg = gift.TryGetProperty("message", out var gm) && gm.ValueKind == JsonValueKind.String ? gm.GetString() : "";
+                    return new ChatMessage(DateTime.Now, "kick", User("sender"), $"offre {amount} Kicks" + (string.IsNullOrWhiteSpace(gmsg) ? "" : " : " + gmsg), null, Kind: "bits", Extra: amount + " Kicks");
                 case "channel.followed":
                     return new ChatMessage(DateTime.Now, "kick", User("follower"), "suit la chaîne", null, Kind: "follow", Extra: "Follow");
                 case "channel.subscription.new":
