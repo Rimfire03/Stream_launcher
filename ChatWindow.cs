@@ -598,6 +598,10 @@ sealed class ChatWindow : Form
     void MaybePlaySound(ChatMessage m)
     {
         if (store.ChatExcluded.Any(u => u.Trim().Equals(m.Author, StringComparison.OrdinalIgnoreCase))) return;
+        // the streamer's own messages (typed on the site or another app, so not "Mine") stay silent
+        static string Key(string? s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        var me = Streaming.Platforms.FirstOrDefault(p => p.Id == m.PlatformId);
+        if (me is { Connected: true } && Key(me.UserName) != "" && Key(me.UserName) == Key(m.Author)) return;
         var now = DateTime.Now;
         if (store.ChatSoundOn && (now - lastActivity).TotalSeconds >= Math.Max(1, store.ChatSoundDelay)) ChatSound.Play(store.ChatSoundFile, store.ChatSoundDevice);
         lastActivity = now;
