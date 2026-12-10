@@ -38,8 +38,10 @@ static class TeamSite
         var url = start.GetProperty("url").GetString() ?? "";
         int interval = start.TryGetProperty("interval", out var iv) ? Math.Max(1, iv.GetInt32()) : 3;
         var end = DateTime.UtcNow.AddSeconds(start.TryGetProperty("expiresIn", out var ex) ? ex.GetInt32() : 600);
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var page) || page.Scheme != Uri.UriSchemeHttps && Environment.GetEnvironmentVariable("STREAMLAUNCHER_TEAM_URL") == null)
+        // only the path and the code of the returned address are used: the site can write its internal host there (behind its proxy), the app already knows the public one
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var given) || !given.AbsolutePath.StartsWith("/lier-stream-launcher", StringComparison.Ordinal))
             throw new InvalidOperationException("site Team Rimfire : adresse de liaison invalide");
+        var page = new Uri(BaseUrl + given.PathAndQuery);
         info($"Dans la page du site qui s'ouvre, connecte-toi si besoin, vérifie que le code est :\n\n{userCode}\n\npuis clique « Autoriser » (en attente…)");
         if (Environment.GetEnvironmentVariable("STREAMLAUNCHER_NO_BROWSER") != null) File.WriteAllText(Path.Combine(Json.Dir, "last-browser-url.txt"), url); // tests only
         else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
