@@ -145,6 +145,8 @@ class MainForm : Form
         Item("OBS Studio (scène, live, enregistrement)…", () => AddStep(new Step { Type = StepType.Obs }));
         Item("Ouvrir le chat unifié", () => AddStep(new Step { Type = StepType.Chat }));
         Item("Action site Rimfire (activer / désactiver des modules)", () => AddStep(new Step { Type = StepType.SiteModules }));
+        var siteItem = addMenu.Items[^1]; // greyed out until the Team Rimfire site is linked
+        addMenu.Opening += (_, _) => { siteItem.Enabled = TeamSite.Connected; siteItem.ToolTipText = TeamSite.Connected ? "" : "Lie d'abord le site : Paramètres > Lier Stream Launcher au site Team Rimfire"; };
         var addBtn = Ui.Btn("＋  Ajouter une étape  ▾", Ui.Kind.Primary, (s, _) => addMenu.Show((Control)s!, new Point(0, ((Control)s!).Height)));
 
         // header menus: Paramètres (application settings), Outils (helpers), Aide
@@ -194,11 +196,11 @@ class MainForm : Form
         {
             if (TeamSite.Connected)
             {
-                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { TeamSite.Disconnect(); PanelWindow.Forget(); panelBtn.Visible = false; }
+                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { TeamSite.Disconnect(); PanelWindow.Forget(); panelBtn.Visible = false; RefreshSteps(); }
                 return;
             }
             using var link = new LoginDialog("le site Team Rimfire", TeamSite.LinkAsync);
-            if (link.ShowDialog(this) == DialogResult.OK) panelBtn.Visible = true;
+            if (link.ShowDialog(this) == DialogResult.OK) { panelBtn.Visible = true; RefreshSteps(); }
             if (TeamSite.Connected) MessageBox.Show($"Site Team Rimfire lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
         settingsMenu.DropDownItems.Add(teamItem);

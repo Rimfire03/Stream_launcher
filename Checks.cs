@@ -44,6 +44,7 @@ static class Checks
         {
             var s = steps[i];
             if (!s.Enabled) res[i] = "Désactivée";
+            else if (s.Type == StepType.SiteModules && !TeamSite.Connected) res[i] = "Désactivée : site Team Rimfire non lié";
             else if (s.Type != StepType.Launch && s.Type != StepType.Browser && s.OnLastWindow && lastBrowser >= 0 && res[lastBrowser] != null)
                 res[i] = $"Désactivée : l'étape Navigateur n° {lastBrowser + 1} est désactivée";
             else if (s.Type != StepType.Launch && s.Process != "" && disabledProcs.Contains(s.Process))
