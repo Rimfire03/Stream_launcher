@@ -304,7 +304,7 @@ class MainForm : Form
             pill.Click += (_, _) => { using var d = new StreamingDialog(); d.ShowDialog(this); };
             pills.Controls.Add(pill);
         }
-        header.Controls.Add(new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Ui.Header, Padding = new Padding(0, 6, 8, 0), Controls = { panelBtn } });
+        pills.Controls.Add(panelBtn); // right of the last platform dot
         header.Controls.Add(pills);
         header.Controls.Add(menu);
         healthTimer.Tick += (_, _) => CheckConnections();
