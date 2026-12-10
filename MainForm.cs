@@ -181,6 +181,39 @@ class MainForm : Form
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());
         // Team Rimfire site: rewards and alerts steps (remote token generated in the site's panel)
         var teamItem = new ToolStripMenuItem();
+        // "R" button (next to the platform dots, only when the site is linked): menu of the site's streamer panel sections, opened in a window of the app
+        var panelBtn = new Button { Size = new Size(30, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, BackColor = Ui.Header, Margin = new Padding(4, 0, 0, 0), Visible = TeamSite.Connected };
+        panelBtn.FlatAppearance.BorderSize = 0;
+        using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("team-r.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
+        new ToolTip().SetToolTip(panelBtn, "Panel streamer Team Rimfire");
+        var panelMenu = new ContextMenuStrip { Font = Ui.Base };
+        panelBtn.Click += async (_, _) =>
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(20000);
+                var sections = await TeamSite.SectionsAsync(cts.Token);
+                panelMenu.Items.Clear();
+                panelMenu.Items.Add("Accueil du panel", null, (_, _) => _ = PanelWindow.OpenAsync(this, null));
+                panelMenu.Items.Add(new ToolStripSeparator());
+                void Fill(ToolStripItemCollection items, IEnumerable<TeamSite.PanelSection> list)
+                {
+                    foreach (var s in list)
+                    {
+                        var id = s.Id;
+                        if (s.Children.Count == 0) { items.Add(s.Label, null, (_, _) => _ = PanelWindow.OpenAsync(this, id)); continue; }
+                        var sub = new ToolStripMenuItem(s.Label);
+                        sub.DropDownItems.Add(s.Label + " (général)", null, (_, _) => _ = PanelWindow.OpenAsync(this, id));
+                        sub.DropDownItems.Add(new ToolStripSeparator());
+                        Fill(sub.DropDownItems, s.Children);
+                        items.Add(sub);
+                    }
+                }
+                Fill(panelMenu.Items, sections);
+                panelMenu.Show(panelBtn, new Point(0, panelBtn.Height));
+            }
+            catch (Exception e) { MessageBox.Show(this, "Menu du panel indisponible : " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        };
         void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (récompenses, alertes)…";
         TeamText();
         settingsMenu.DropDownOpening += (_, _) => TeamText();
@@ -188,11 +221,12 @@ class MainForm : Form
         {
             if (TeamSite.Connected)
             {
-                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) TeamSite.Disconnect();
+                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { TeamSite.Disconnect(); PanelWindow.Forget(); panelBtn.Visible = false; }
                 return;
             }
             using var link = new LoginDialog("le site Team Rimfire", TeamSite.LinkAsync);
-            if (link.ShowDialog(this) == DialogResult.OK) MessageBox.Show($"Site Team Rimfire lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (link.ShowDialog(this) == DialogResult.OK) panelBtn.Visible = true;
+            if (TeamSite.Connected) MessageBox.Show($"Site Team Rimfire lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
         settingsMenu.DropDownItems.Add(teamItem);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());
@@ -297,6 +331,7 @@ class MainForm : Form
             pill.Click += (_, _) => { using var d = new StreamingDialog(); d.ShowDialog(this); };
             pills.Controls.Add(pill);
         }
+        header.Controls.Add(new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Ui.Header, Padding = new Padding(0, 6, 8, 0), Controls = { panelBtn } });
         header.Controls.Add(pills);
         header.Controls.Add(menu);
         healthTimer.Tick += (_, _) => CheckConnections();

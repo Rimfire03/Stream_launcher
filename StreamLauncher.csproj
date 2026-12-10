@@ -20,12 +20,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FlaUI.UIA3" Version="4.0.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <EmbeddedResource Include="assets\LaunchStub.exe" LogicalName="LaunchStub.exe" />
     <EmbeddedResource Include="assets\devlog.txt" LogicalName="devlog.txt" />
     <EmbeddedResource Include="assets\chat-default.wav" LogicalName="chat-default.wav" />
     <EmbeddedResource Include="assets\platform-*.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\team-r.png" LogicalName="team-r.png" />
     <Compile Remove="tools\**" />
   </ItemGroup>
 </Project>
