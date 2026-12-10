@@ -182,7 +182,8 @@ class MainForm : Form
         // Team Rimfire site: rewards and alerts steps (remote token generated in the site's panel)
         var teamItem = new ToolStripMenuItem();
         // "R" button (next to the platform dots, only when the site is linked): menu of the site's streamer panel sections, opened in a window of the app
-        var panelBtn = new Button { Size = new Size(30, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, BackColor = Ui.Header, Margin = new Padding(4, 0, 0, 0), Visible = TeamSite.Connected };
+        var panelBtn = new Button { Text = "Team Rimfire", Font = Ui.Small, ForeColor = Color.White, TextImageRelation = TextImageRelation.ImageBeforeText, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, BackColor = Ui.Header, Margin = new Padding(4, 0, 0, 0), Visible = TeamSite.Connected };
+        panelBtn.Size = new Size(TextRenderer.MeasureText(panelBtn.Text, panelBtn.Font).Width + 44, 26);
         panelBtn.FlatAppearance.BorderSize = 0;
         using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("team-r.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
         new ToolTip().SetToolTip(panelBtn, "Panel streamer Team Rimfire");
