@@ -144,6 +144,8 @@ class MainForm : Form
         Item("Icône de la zone de notification (je clique dessus)", () => PickTray());
         Item("OBS Studio (scène, live, enregistrement)…", () => AddStep(new Step { Type = StepType.Obs }));
         Item("Ouvrir le chat unifié", () => AddStep(new Step { Type = StepType.Chat }));
+        Item("Récompenses de points de chaîne (site Team Rimfire)", () => AddStep(new Step { Type = StepType.Rewards }));
+        Item("Alertes (site Team Rimfire)", () => AddStep(new Step { Type = StepType.Alerts }));
         var addBtn = Ui.Btn("＋  Ajouter une étape  ▾", Ui.Kind.Primary, (s, _) => addMenu.Show((Control)s!, new Point(0, ((Control)s!).Height)));
 
         // header menus: Paramètres (application settings), Outils (helpers), Aide
@@ -176,6 +178,30 @@ class MainForm : Form
         var startup = new ToolStripMenuItem("Démarrer avec Windows (dans la zone de notification)") { Checked = Autostart.Enabled, CheckOnClick = true };
         startup.CheckedChanged += (_, _) => Autostart.Set(startup.Checked);
         settingsMenu.DropDownItems.Add(startup);
+        settingsMenu.DropDownItems.Add(new ToolStripSeparator());
+        // Team Rimfire site: rewards and alerts steps (remote token generated in the site's panel)
+        var teamItem = new ToolStripMenuItem();
+        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : connecté ({TeamSite.Channel}) — déconnecter" : "Connecter le site Team Rimfire (récompenses, alertes)…";
+        TeamText();
+        settingsMenu.DropDownOpening += (_, _) => TeamText();
+        teamItem.Click += async (_, _) =>
+        {
+            if (TeamSite.Connected)
+            {
+                if (MessageBox.Show("Déconnecter le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas reconnecté.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) TeamSite.Disconnect();
+                return;
+            }
+            var text = PromptDialog.Ask(this, "Site Team Rimfire", "Colle l'adresse de la télécommande Stream Launcher (panel du site, onglet Points de chaîne) :");
+            if (string.IsNullOrWhiteSpace(text)) return;
+            try
+            {
+                using var cts = new CancellationTokenSource(20000);
+                var st = await TeamSite.ConnectAsync(text, cts.Token);
+                MessageBox.Show($"Site Team Rimfire connecté : chaîne {st.Channel}, {st.Rewards.Count} récompense(s), {st.Alerts.Count} type(s) d'alerte.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception e) { MessageBox.Show("Connexion impossible : " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        };
+        settingsMenu.DropDownItems.Add(teamItem);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());
         settingsMenu.DropDownItems.Add(screensMenu);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());

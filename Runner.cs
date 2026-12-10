@@ -58,6 +58,7 @@ class Runner
                     case StepType.Browser: Browse(s, ct); break;
                     case StepType.Obs: Obs(s, ct); break;
                     case StepType.Show: Show(s, ct); break;
+                    case StepType.Rewards or StepType.Alerts: TeamRemote(s, ct); break;
                     case StepType.Chat:
                         if (OpenChat == null) Log("  fenêtre de chat indisponible ici");
                         else { OpenChat(); ChatOpened = true; ChatKeep = s.KeepOpen; }
@@ -69,6 +70,26 @@ class Runner
             catch (Exception e) { errors++; Log("  ERREUR : " + e.Message); }
         }
         return errors;
+    }
+
+    /// <summary>rewards and alerts of the Team Rimfire site, all at once or the chosen ones</summary>
+    void TeamRemote(Step s, CancellationToken ct)
+    {
+        bool on = s.Toggle == ToggleAction.Enable;
+        bool rewards = s.Type == StepType.Rewards;
+        var what = rewards ? "récompenses" : "alertes";
+        var chosen = s.TeamAll ? null : TeamSite.Split(rewards ? s.TeamRewards : s.TeamAlerts);
+        if (chosen is { Length: 0 }) throw new InvalidOperationException($"aucune {(rewards ? "récompense" : "alerte")} choisie");
+        string[]? keys = chosen;
+        if (rewards && chosen != null) // rewards are kept by title in the step, the site works with their ids
+        {
+            var known = TeamSite.StateAsync(ct).GetAwaiter().GetResult().Rewards;
+            keys = chosen.Select(t => known.FirstOrDefault(r => r.Title.Equals(t, StringComparison.OrdinalIgnoreCase))?.Id
+                ?? throw new InvalidOperationException($"récompense « {t} » introuvable sur le site")).ToArray();
+        }
+        if (rewards) TeamSite.RewardsAsync(on, keys, ct).GetAwaiter().GetResult();
+        else TeamSite.AlertsAsync(on, keys, ct).GetAwaiter().GetResult();
+        Log($"  {what} {(on ? "activées" : "désactivées")} : {(chosen == null ? "toutes" : string.Join(", ", chosen))}");
     }
 
     void Launch(Step s)

@@ -2,7 +2,8 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-[TypeConverter(typeof(FrEnumConverter))] enum StepType { Launch, Place, Click, Window, Tray, Browser, Obs, Chat, Show }
+[TypeConverter(typeof(FrEnumConverter))] enum StepType { Launch, Place, Click, Window, Tray, Browser, Obs, Chat, Show, Rewards, Alerts }
+[TypeConverter(typeof(FrEnumConverter))] enum ToggleAction { Enable, Disable }
 [TypeConverter(typeof(FrEnumConverter))] enum ObsActionKind { Scene, StartStream, StopStream, StartRecord, StopRecord, StartVirtualCam, StopVirtualCam }
 [TypeConverter(typeof(FrEnumConverter))] enum BrowserKind { Defaut, Chrome, Edge, Firefox, Brave, Opera, Vivaldi }
 [TypeConverter(typeof(FrEnumConverter))] enum WindowAction { Reduire, Agrandir, Restaurer, Deplacer }
@@ -67,6 +68,11 @@ class Step
     [DisplayName("Bouton de la souris"), Category("Clic")] public MouseBtn Button { get; set; }
     [DisplayName("Double-clic"), Category("Clic"), TypeConverter(typeof(FrBool))] public bool Double { get; set; }
 
+    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver, sur le site Team Rimfire (compte connecté dans Paramètres)")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
+    [DisplayName("Tout d'un coup"), Category("Site Team Rimfire"), Description("Oui : récompenses = pause générale du site (les réglages de chacune ne changent pas) ; alertes = interrupteur général. Non : seulement la sélection ci-dessous."), TypeConverter(typeof(FrBool))] public bool TeamAll { get; set; } = true;
+    [DisplayName("Récompenses choisies"), Category("Site Team Rimfire"), Description("Récompenses de points de chaîne à activer ou désactiver (liste lue sur le site)"), Editor(typeof(RewardsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamRewards { get; set; } = "";
+    [DisplayName("Alertes choisies"), Category("Site Team Rimfire"), Description("Types d'alertes à activer ou désactiver (liste lue sur le site)"), Editor(typeof(AlertsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamAlerts { get; set; } = "";
+
     /// <summary>why this step will be skipped (missing executable...), set by <see cref="Checks.Analyze"/>; not saved</summary>
     [JsonIgnore, Browsable(false)] public string? Issue { get; set; }
 
@@ -87,6 +93,8 @@ class Step
         StepType.Browser => $"Ouvrir {Fr.Of(Browser)} sur {Url}",
         StepType.Chat => "Ouvrir le chat unifié",
         StepType.Show => $"Afficher l'application {Process}",
+        StepType.Rewards => $"{Fr.Of(Toggle)} {(TeamAll ? "toutes les récompenses de points" : TeamRewards == "" ? "(aucune récompense choisie)" : TeamRewards)} (site Team Rimfire)",
+        StepType.Alerts => $"{Fr.Of(Toggle)} {(TeamAll ? "toutes les alertes" : TeamAlerts == "" ? "(aucune alerte choisie)" : "les alertes " + TeamAlerts)} (site Team Rimfire)",
         StepType.Obs when ObsAction != ObsActionKind.Scene => "OBS : " + Fr.Of(ObsAction).ToLowerInvariant() + (ObsAction == ObsActionKind.StartStream && ObsStopStream || ObsAction == ObsActionKind.StartRecord && ObsStopRecord ? " (arrêt automatique à l'arrêt du live)" : ""),
         StepType.Obs => "OBS : " + string.Join(", ", new[] { ObsProfile != "" ? $"profil « {ObsProfile} »" : "", ObsCollection != "" ? $"collection « {ObsCollection} »" : "", ObsScene != "" ? $"scène « {ObsScene} »" : "" }.Where(x => x != "")),
         StepType.Tray => $"Ouvrir depuis la zone de notification « {TrayName} » ({Fr.Of(Button)}{(Double ? " x2" : "")})",
@@ -246,6 +254,7 @@ static class Fr
         ["ObsActionKind.Scene"] = "Choisir profil, collection et scène", ["ObsActionKind.StartStream"] = "Démarrer le live", ["ObsActionKind.StopStream"] = "Arrêter le live",
         ["ObsActionKind.StartRecord"] = "Démarrer l'enregistrement", ["ObsActionKind.StopRecord"] = "Arrêter l'enregistrement",
         ["ObsActionKind.StartVirtualCam"] = "Démarrer la caméra virtuelle", ["ObsActionKind.StopVirtualCam"] = "Arrêter la caméra virtuelle", ["StepType.Chat"] = "Chat unifié", ["StepType.Show"] = "Afficher une application",
+        ["StepType.Rewards"] = "Récompenses de points (site Team Rimfire)", ["StepType.Alerts"] = "Alertes (site Team Rimfire)", ["ToggleAction.Enable"] = "Activer", ["ToggleAction.Disable"] = "Désactiver",
         ["ClickMode.Element"] = "Élément (par son nom)", ["ClickMode.Coords"] = "Coordonnées dans la fenêtre",
         ["MouseBtn.Left"] = "Gauche", ["MouseBtn.Right"] = "Droit",
         ["WindowAction.Reduire"] = "Réduire", ["WindowAction.Agrandir"] = "Agrandir", ["WindowAction.Restaurer"] = "Restaurer", ["WindowAction.Deplacer"] = "Déplacer",

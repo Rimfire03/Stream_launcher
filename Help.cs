@@ -136,6 +136,14 @@ Propriétés (catégorie « OBS Studio ») :
 Pour l'action « Choisir profil, collection et scène », l'ordre d'exécution est : profil, collection, scène. Chaque champ peut rester vide (par exemple pour ne changer que de collection). Les anciennes étapes « Scène OBS » gardent ce comportement.
 
 Si la scène n'existe pas, l'étape échoue tout de suite avec le message d'OBS ; si OBS est injoignable (fermé, WebSocket désactivé), elle réessaie puis échoue au bout du délai maximum."),
+        new("Étapes Récompenses et Alertes (site Team Rimfire)", @"Activent ou désactivent, au lancement du live, les récompenses de points de chaîne et les alertes gérées par le site Team Rimfire (une par une ou toutes d'un coup). Twitch ne laisse modifier une récompense qu'à l'application qui l'a créée : tout passe donc par le site.
+
+Connexion (une fois) : dans le panel du site, bloc « Télécommande Stream Launcher », copie l'adresse. Dans Stream Launcher : « Paramètres > Connecter le site Team Rimfire », colle l'adresse. Le jeton qu'elle contient est enregistré chiffré (Windows, ton compte uniquement). Si tu le régénères sur le site, reconnecte le site ici.
+
+Étapes (« Ajouter une étape ») :
+- Action : Activer ou Désactiver.
+- Tout d'un coup : Oui = récompenses : pause générale du site (le réglage de chaque récompense ne change pas) ; alertes : interrupteur général. Non = seulement ce que tu coches dans « Récompenses choisies » (par titre) ou « Alertes choisies » (par type : follow, sub, raid…). Les listes sont lues sur le site quand tu les ouvres.
+Une récompense ou une alerte introuvable fait échouer l'étape avec un message ; les autres étapes continuent."),
         new("Twitch, Kick et YouTube (titre, jeu, tags)", @"Bouton « Infos du live » (barre du profil) : change le titre, le jeu et les tags de ta chaîne sur Twitch, Kick et YouTube en même temps (mêmes valeurs partout).
 
 Connexion (une fois par plateforme) : dans la fenêtre, clique « Connecter », puis autorise Stream Launcher dans la page de la plateforme qui s'ouvre. Rien à configurer : les versions publiées contiennent déjà les applications Twitch et Kick de Stream Launcher.
