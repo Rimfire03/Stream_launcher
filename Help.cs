@@ -138,7 +138,7 @@ Pour l'action « Choisir profil, collection et scène », l'ordre d'exécution e
 Si la scène n'existe pas, l'étape échoue tout de suite avec le message d'OBS ; si OBS est injoignable (fermé, WebSocket désactivé), elle réessaie puis échoue au bout du délai maximum."),
         new("Étapes Récompenses et Alertes (site Team Rimfire)", @"Activent ou désactivent, au lancement du live, les récompenses de points de chaîne et les alertes gérées par le site Team Rimfire (une par une ou toutes d'un coup). Twitch ne laisse modifier une récompense qu'à l'application qui l'a créée : tout passe donc par le site.
 
-Connexion (une fois) : dans le panel du site, bloc « Télécommande Stream Launcher », copie l'adresse. Dans Stream Launcher : « Paramètres > Connecter le site Team Rimfire », colle l'adresse. Le jeton qu'elle contient est enregistré chiffré (Windows, ton compte uniquement). Si tu le régénères sur le site, reconnecte le site ici.
+Liaison (une fois) : « Paramètres > Lier Stream Launcher au site Team Rimfire ». Une page du site s'ouvre : connecte-toi au site si besoin, vérifie que le code affiché est le même que dans l'application, puis clique « Autoriser ». L'application reçoit alors toute seule sa clé d'accès, enregistrée chiffrée (Windows, ton compte uniquement). Le même menu permet de délier. Si tu régénères la télécommande dans le panel du site, lie de nouveau.
 
 Étapes (« Ajouter une étape ») :
 - Action : Activer ou Désactiver.

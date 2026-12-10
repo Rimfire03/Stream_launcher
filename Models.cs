@@ -68,7 +68,7 @@ class Step
     [DisplayName("Bouton de la souris"), Category("Clic")] public MouseBtn Button { get; set; }
     [DisplayName("Double-clic"), Category("Clic"), TypeConverter(typeof(FrBool))] public bool Double { get; set; }
 
-    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver, sur le site Team Rimfire (compte connecté dans Paramètres)")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
+    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver, sur le site Team Rimfire (site lié dans Paramètres)")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
     [DisplayName("Tout d'un coup"), Category("Site Team Rimfire"), Description("Oui : récompenses = pause générale du site (les réglages de chacune ne changent pas) ; alertes = interrupteur général. Non : seulement la sélection ci-dessous."), TypeConverter(typeof(FrBool))] public bool TeamAll { get; set; } = true;
     [DisplayName("Récompenses choisies"), Category("Site Team Rimfire"), Description("Récompenses de points de chaîne à activer ou désactiver (liste lue sur le site)"), Editor(typeof(RewardsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamRewards { get; set; } = "";
     [DisplayName("Alertes choisies"), Category("Site Team Rimfire"), Description("Types d'alertes à activer ou désactiver (liste lue sur le site)"), Editor(typeof(AlertsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamAlerts { get; set; } = "";

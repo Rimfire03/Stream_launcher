@@ -26,26 +26,54 @@ static class TeamSite
     public static bool Connected => Auth.Access != "";
     public static string Channel => Auth.UserName;
 
-    /// <summary>accepts the token alone or the whole address copied from the site (".../api/remote/&lt;token&gt;")</summary>
-    public static string TokenOf(string text)
+    /// <summary>
+    /// Links the app to the streamer's site account (device code flow, like Twitch): the browser opens on the site, the streamer logs in there
+    /// if needed and clicks "Autoriser", and the app receives its remote token by itself.
+    /// </summary>
+    public static async Task LinkAsync(Action<string> info, CancellationToken ct)
     {
-        text = text.Trim().TrimEnd('/');
-        var i = text.IndexOf("/api/remote/", StringComparison.OrdinalIgnoreCase);
-        if (i >= 0) text = text[(i + 12)..];
-        var slash = text.IndexOf('/');
-        return slash >= 0 ? text[..slash] : text;
+        var start = await PostAsync("/api/remote/link/start", new { }, ct);
+        var userCode = start.GetProperty("userCode").GetString() ?? "";
+        var device = start.GetProperty("deviceCode").GetString() ?? "";
+        var url = start.GetProperty("url").GetString() ?? "";
+        int interval = start.TryGetProperty("interval", out var iv) ? Math.Max(1, iv.GetInt32()) : 3;
+        var end = DateTime.UtcNow.AddSeconds(start.TryGetProperty("expiresIn", out var ex) ? ex.GetInt32() : 600);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var page) || page.Scheme != Uri.UriSchemeHttps && Environment.GetEnvironmentVariable("STREAMLAUNCHER_TEAM_URL") == null)
+            throw new InvalidOperationException("site Team Rimfire : adresse de liaison invalide");
+        info($"Dans la page du site qui s'ouvre, connecte-toi si besoin, vérifie que le code est :\n\n{userCode}\n\npuis clique « Autoriser » (en attente…)");
+        if (Environment.GetEnvironmentVariable("STREAMLAUNCHER_NO_BROWSER") != null) File.WriteAllText(Path.Combine(Json.Dir, "last-browser-url.txt"), url); // tests only
+        else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
+
+        while (DateTime.UtcNow < end)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(interval), ct);
+            var r = await PostAsync("/api/remote/link/poll", new { deviceCode = device }, ct);
+            switch (r.GetProperty("status").GetString())
+            {
+                case "linked":
+                    Auth.Access = r.GetProperty("token").GetString() ?? "";
+                    Auth.UserName = r.TryGetProperty("channel", out var ch) ? ch.GetString() ?? "" : "";
+                    Secrets.Save();
+                    return;
+                case "denied": throw new InvalidOperationException("liaison refusée sur le site");
+                case "expired": throw new TimeoutException("code expiré, recommence");
+            }
+        }
+        throw new TimeoutException("code expiré, recommence");
     }
 
-    /// <summary>checks the token against the site, then keeps it</summary>
-    public static async Task<TeamState> ConnectAsync(string text, CancellationToken ct)
+    static async Task<JsonElement> PostAsync(string path, object body, CancellationToken ct)
     {
-        var token = TokenOf(text);
-        if (token.Length < 16 || token.Any(c => !(char.IsLetterOrDigit(c) || c is '-' or '_'))) throw new InvalidOperationException("jeton invalide : copie l'adresse de la télécommande affichée dans le panel du site");
-        var state = await SendAsync(token, HttpMethod.Get, "/state", null, ct);
-        Auth.Access = token;
-        Auth.UserName = state.Channel;
-        Secrets.Save();
-        return state;
+        using var r = await Http.PostAsync(BaseUrl + path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"), ct);
+        var text = await r.Content.ReadAsStringAsync(ct);
+        if (!r.IsSuccessStatusCode)
+        {
+            string? msg = null;
+            try { msg = JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(); } catch { }
+            throw new InvalidOperationException("site Team Rimfire : " + (msg ?? $"erreur {(int)r.StatusCode}"));
+        }
+        using var d = JsonDocument.Parse(text);
+        return d.RootElement.Clone();
     }
 
     public static void Disconnect()
@@ -64,7 +92,7 @@ static class TeamSite
     public static Task<TeamState> AlertsAsync(bool enabled, string[]? types, CancellationToken ct) =>
         SendAsync(Token(), HttpMethod.Post, "/alerts", types == null ? new { enabled, all = true } : new { enabled, types }, ct);
 
-    static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Team Rimfire non connecté (Paramètres > Connecter le site Team Rimfire)");
+    static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Team Rimfire non lié (Paramètres > Lier le site Team Rimfire)");
 
     static async Task<TeamState> SendAsync(string token, HttpMethod method, string path, object? body, CancellationToken ct)
     {
@@ -76,7 +104,7 @@ static class TeamSite
         {
             string? msg = null;
             try { msg = JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(); } catch { }
-            throw new InvalidOperationException("site Team Rimfire : " + (r.StatusCode == System.Net.HttpStatusCode.NotFound ? "jeton refusé (régénéré sur le site ?), reconnecte le site" : msg ?? $"erreur {(int)r.StatusCode}"));
+            throw new InvalidOperationException("site Team Rimfire : " + (r.StatusCode == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : msg ?? $"erreur {(int)r.StatusCode}"));
         }
         return Parse(text);
     }
@@ -111,7 +139,7 @@ abstract class SiteListEditor : UITypeEditor
     public override object? EditValue(ITypeDescriptorContext? c, IServiceProvider provider, object? value)
     {
         if (provider.GetService(typeof(System.Windows.Forms.Design.IWindowsFormsEditorService)) is not System.Windows.Forms.Design.IWindowsFormsEditorService svc) return value;
-        if (!TeamSite.Connected) { MessageBox.Show("Connecte d'abord le site Team Rimfire : menu Paramètres > Connecter le site Team Rimfire."); return value; }
+        if (!TeamSite.Connected) { MessageBox.Show("Lie d'abord le site Team Rimfire : menu Paramètres > Lier le site Team Rimfire."); return value; }
         List<(string Value, string Label)> items;
         try
         {

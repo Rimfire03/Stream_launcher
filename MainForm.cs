@@ -181,25 +181,18 @@ class MainForm : Form
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());
         // Team Rimfire site: rewards and alerts steps (remote token generated in the site's panel)
         var teamItem = new ToolStripMenuItem();
-        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : connecté ({TeamSite.Channel}) — déconnecter" : "Connecter le site Team Rimfire (récompenses, alertes)…";
+        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (récompenses, alertes)…";
         TeamText();
         settingsMenu.DropDownOpening += (_, _) => TeamText();
-        teamItem.Click += async (_, _) =>
+        teamItem.Click += (_, _) =>
         {
             if (TeamSite.Connected)
             {
-                if (MessageBox.Show("Déconnecter le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas reconnecté.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) TeamSite.Disconnect();
+                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) TeamSite.Disconnect();
                 return;
             }
-            var text = PromptDialog.Ask(this, "Site Team Rimfire", "Colle l'adresse de la télécommande Stream Launcher (panel du site, onglet Points de chaîne) :");
-            if (string.IsNullOrWhiteSpace(text)) return;
-            try
-            {
-                using var cts = new CancellationTokenSource(20000);
-                var st = await TeamSite.ConnectAsync(text, cts.Token);
-                MessageBox.Show($"Site Team Rimfire connecté : chaîne {st.Channel}, {st.Rewards.Count} récompense(s), {st.Alerts.Count} type(s) d'alerte.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (Exception e) { MessageBox.Show("Connexion impossible : " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            using var link = new LoginDialog("le site Team Rimfire", TeamSite.LinkAsync);
+            if (link.ShowDialog(this) == DialogResult.OK) MessageBox.Show($"Site Team Rimfire lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
         settingsMenu.DropDownItems.Add(teamItem);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());

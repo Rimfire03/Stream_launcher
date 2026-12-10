@@ -498,9 +498,12 @@ sealed class LoginDialog : Form
     readonly Label info = new() { Left = 16, Top = 16, Width = 388, Height = 150, AutoSize = false, Font = new Font("Segoe UI", 11f) };
     readonly Button close;
 
-    public LoginDialog(Platform p)
+    public LoginDialog(Platform p) : this(p.Name, p.ConnectAsync) { }
+
+    /// <param name="connect">the connection itself: shows messages through the first argument, ends when linked</param>
+    public LoginDialog(string name, Func<Action<string>, CancellationToken, Task> connect)
     {
-        Text = $"Connexion à {p.Name}";
+        Text = $"Connexion à {name}";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -515,7 +518,7 @@ sealed class LoginDialog : Form
         {
             try
             {
-                await p.ConnectAsync(msg => { if (IsHandleCreated) BeginInvoke(() => info.Text = msg); }, cts.Token);
+                await connect(msg => { if (IsHandleCreated) BeginInvoke(() => info.Text = msg); }, cts.Token);
                 DialogResult = DialogResult.OK;
             }
             catch (OperationCanceledException) { }
