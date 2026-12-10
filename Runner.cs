@@ -78,8 +78,9 @@ class Runner
         var ids = TeamSite.Split(s.SiteModules);
         if (ids.Length == 0) throw new InvalidOperationException("aucun module choisi");
         bool on = s.Toggle == ToggleAction.Enable;
-        TeamSite.ModulesAsync(on, ids, ct).GetAwaiter().GetResult();
-        Log($"  site Team Rimfire : {TeamSite.Names(s.SiteModules)} {(on ? "activé(s)" : "désactivé(s)")}");
+        // the step ends only when the site answered, and its answer shows every module in the asked state
+        var done = TeamSite.ModulesAsync(on, ids, ct).GetAwaiter().GetResult();
+        Log($"  site Team Rimfire : confirmé, {string.Join(", ", done)} {(on ? "activé(s)" : "désactivé(s)")}");
     }
 
     void Launch(Step s)

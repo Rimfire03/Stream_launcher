@@ -110,7 +110,18 @@ static class TeamSite
     }
 
     /// <summary>turns the given modules on or off (all or nothing: the site refuses the whole call for an unknown id)</summary>
-    public static Task ModulesAsync(bool enabled, string[] ids, CancellationToken ct) => SendAsync(Token(), "/modules", new { enabled, ids }, ct);
+    /// <returns>the labels of the modules the site confirms are now in the asked state; throws when the site's answer shows one that is not</returns>
+    public static async Task<string[]> ModulesAsync(bool enabled, string[] ids, CancellationToken ct)
+    {
+        var text = await SendAsync(Token(), "/modules", new { enabled, ids }, ct);
+        using var d = JsonDocument.Parse(text);
+        var state = d.RootElement.GetProperty("modules").EnumerateArray().ToDictionary(
+            e => e.GetProperty("id").GetString() ?? "", e => (Label: e.GetProperty("label").GetString() ?? "", On: e.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.True), StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in state) Labels[kv.Key] = kv.Value.Label;
+        var wrong = ids.Where(i => !state.TryGetValue(i, out var m) || m.On != enabled).Select(i => state.TryGetValue(i, out var m) ? m.Label : i).ToList();
+        if (wrong.Count > 0) throw new InvalidOperationException($"le site n'a pas confirmé : {string.Join(", ", wrong)} (état non {(enabled ? "activé" : "désactivé")} après l'action)");
+        return ids.Select(i => state[i].Label).ToArray();
+    }
 
     public static string[] Split(string text) => text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -126,11 +137,13 @@ static class TeamSite
 
     static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Team Rimfire non lié (Paramètres > Lier le site Team Rimfire)");
 
-    static async Task SendAsync(string token, string path, object body, CancellationToken ct)
+    static async Task<string> SendAsync(string token, string path, object body, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/api/remote/{Uri.EscapeDataString(token)}{path}") { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
         using var r = await Http.SendAsync(req, ct);
-        if (!r.IsSuccessStatusCode) throw Failure(r.StatusCode, await r.Content.ReadAsStringAsync(ct));
+        var text = await r.Content.ReadAsStringAsync(ct);
+        if (!r.IsSuccessStatusCode) throw Failure(r.StatusCode, text);
+        return text;
     }
 }
 
