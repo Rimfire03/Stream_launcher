@@ -186,34 +186,7 @@ class MainForm : Form
         panelBtn.FlatAppearance.BorderSize = 0;
         using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("team-r.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
         new ToolTip().SetToolTip(panelBtn, "Panel streamer Team Rimfire");
-        var panelMenu = new ContextMenuStrip { Font = Ui.Base };
-        panelBtn.Click += async (_, _) =>
-        {
-            try
-            {
-                using var cts = new CancellationTokenSource(20000);
-                var sections = await TeamSite.SectionsAsync(cts.Token);
-                panelMenu.Items.Clear();
-                panelMenu.Items.Add("Accueil du panel", null, (_, _) => _ = PanelWindow.OpenAsync(this, null));
-                panelMenu.Items.Add(new ToolStripSeparator());
-                void Fill(ToolStripItemCollection items, IEnumerable<TeamSite.PanelSection> list)
-                {
-                    foreach (var s in list)
-                    {
-                        var id = s.Id;
-                        if (s.Children.Count == 0) { items.Add(s.Label, null, (_, _) => _ = PanelWindow.OpenAsync(this, id)); continue; }
-                        var sub = new ToolStripMenuItem(s.Label);
-                        sub.DropDownItems.Add(s.Label + " (général)", null, (_, _) => _ = PanelWindow.OpenAsync(this, id));
-                        sub.DropDownItems.Add(new ToolStripSeparator());
-                        Fill(sub.DropDownItems, s.Children);
-                        items.Add(sub);
-                    }
-                }
-                Fill(panelMenu.Items, sections);
-                panelMenu.Show(panelBtn, new Point(0, panelBtn.Height));
-            }
-            catch (Exception e) { MessageBox.Show(this, "Menu du panel indisponible : " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-        };
+        panelBtn.Click += (_, _) => _ = PanelWindow.OpenAsync(this, null);
         void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (récompenses, alertes)…";
         TeamText();
         settingsMenu.DropDownOpening += (_, _) => TeamText();

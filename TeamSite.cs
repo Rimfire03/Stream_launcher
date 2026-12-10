@@ -70,22 +70,6 @@ static class TeamSite
         return d.RootElement.Clone();
     }
 
-    /// <summary>a section of the site's streamer panel (Id is what "?section=" takes), possibly with sub-sections</summary>
-    public record PanelSection(string Id, string Label, List<PanelSection> Children);
-
-    /// <summary>the panel menu, as the site shows it to this streamer (rights, beta...)</summary>
-    public static async Task<List<PanelSection>> SectionsAsync(CancellationToken ct)
-    {
-        using var r = await Http.GetAsync($"{BaseUrl}/api/remote/{Uri.EscapeDataString(Token())}/sections", ct);
-        var text = await r.Content.ReadAsStringAsync(ct);
-        if (!r.IsSuccessStatusCode) throw new InvalidOperationException("site Team Rimfire : " + (r.StatusCode == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : $"erreur {(int)r.StatusCode}"));
-        using var d = JsonDocument.Parse(text);
-        static List<PanelSection> Read(JsonElement a) => a.EnumerateArray().Select(e => new PanelSection(
-            e.GetProperty("id").GetString() ?? "", e.GetProperty("label").GetString() ?? "",
-            e.TryGetProperty("children", out var c) && c.ValueKind == JsonValueKind.Array ? Read(c) : new())).ToList();
-        return Read(d.RootElement.GetProperty("sections"));
-    }
-
     /// <summary>one-time address (valid a few seconds) that opens the panel already logged in, on the given section</summary>
     public static async Task<Uri> PanelUrlAsync(string? section, CancellationToken ct)
     {
