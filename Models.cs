@@ -68,10 +68,7 @@ class Step
     [DisplayName("Bouton de la souris"), Category("Clic")] public MouseBtn Button { get; set; }
     [DisplayName("Double-clic"), Category("Clic"), TypeConverter(typeof(FrBool))] public bool Double { get; set; }
 
-    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver, sur le site Team Rimfire (site lié dans Paramètres)")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
-    [DisplayName("Tout d'un coup"), Category("Site Team Rimfire"), Description("Oui : récompenses = pause générale du site (les réglages de chacune ne changent pas) ; alertes = interrupteur général. Non : seulement la sélection ci-dessous."), TypeConverter(typeof(FrBool))] public bool TeamAll { get; set; } = true;
-    [DisplayName("Récompenses choisies"), Category("Site Team Rimfire"), Description("Récompenses de points de chaîne à activer ou désactiver (liste lue sur le site)"), Editor(typeof(RewardsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamRewards { get; set; } = "";
-    [DisplayName("Alertes choisies"), Category("Site Team Rimfire"), Description("Types d'alertes à activer ou désactiver (liste lue sur le site)"), Editor(typeof(AlertsEditor), typeof(System.Drawing.Design.UITypeEditor))] public string TeamAlerts { get; set; } = "";
+    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver, sur le site Team Rimfire (site lié dans Paramètres). Récompenses : pause générale (le réglage de chaque récompense ne change pas). Alertes : interrupteur général.")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
 
     /// <summary>why this step will be skipped (missing executable...), set by <see cref="Checks.Analyze"/>; not saved</summary>
     [JsonIgnore, Browsable(false)] public string? Issue { get; set; }
@@ -93,8 +90,8 @@ class Step
         StepType.Browser => $"Ouvrir {Fr.Of(Browser)} sur {Url}",
         StepType.Chat => "Ouvrir le chat unifié",
         StepType.Show => $"Afficher l'application {Process}",
-        StepType.Rewards => $"{Fr.Of(Toggle)} {(TeamAll ? "toutes les récompenses de points" : TeamRewards == "" ? "(aucune récompense choisie)" : TeamRewards)} (site Team Rimfire)",
-        StepType.Alerts => $"{Fr.Of(Toggle)} {(TeamAll ? "toutes les alertes" : TeamAlerts == "" ? "(aucune alerte choisie)" : "les alertes " + TeamAlerts)} (site Team Rimfire)",
+        StepType.Rewards => $"{Fr.Of(Toggle)} toutes les récompenses de points (site Team Rimfire)",
+        StepType.Alerts => $"{Fr.Of(Toggle)} toutes les alertes (site Team Rimfire)",
         StepType.Obs when ObsAction != ObsActionKind.Scene => "OBS : " + Fr.Of(ObsAction).ToLowerInvariant() + (ObsAction == ObsActionKind.StartStream && ObsStopStream || ObsAction == ObsActionKind.StartRecord && ObsStopRecord ? " (arrêt automatique à l'arrêt du live)" : ""),
         StepType.Obs => "OBS : " + string.Join(", ", new[] { ObsProfile != "" ? $"profil « {ObsProfile} »" : "", ObsCollection != "" ? $"collection « {ObsCollection} »" : "", ObsScene != "" ? $"scène « {ObsScene} »" : "" }.Where(x => x != "")),
         StepType.Tray => $"Ouvrir depuis la zone de notification « {TrayName} » ({Fr.Of(Button)}{(Double ? " x2" : "")})",

@@ -72,24 +72,13 @@ class Runner
         return errors;
     }
 
-    /// <summary>rewards and alerts of the Team Rimfire site, all at once or the chosen ones</summary>
+    /// <summary>all the rewards (the site's general pause) or all the alerts (its general switch) of the Team Rimfire site</summary>
     void TeamRemote(Step s, CancellationToken ct)
     {
         bool on = s.Toggle == ToggleAction.Enable;
-        bool rewards = s.Type == StepType.Rewards;
-        var what = rewards ? "récompenses" : "alertes";
-        var chosen = s.TeamAll ? null : TeamSite.Split(rewards ? s.TeamRewards : s.TeamAlerts);
-        if (chosen is { Length: 0 }) throw new InvalidOperationException($"aucune {(rewards ? "récompense" : "alerte")} choisie");
-        string[]? keys = chosen;
-        if (rewards && chosen != null) // rewards are kept by title in the step, the site works with their ids
-        {
-            var known = TeamSite.StateAsync(ct).GetAwaiter().GetResult().Rewards;
-            keys = chosen.Select(t => known.FirstOrDefault(r => r.Title.Equals(t, StringComparison.OrdinalIgnoreCase))?.Id
-                ?? throw new InvalidOperationException($"récompense « {t} » introuvable sur le site")).ToArray();
-        }
-        if (rewards) TeamSite.RewardsAsync(on, keys, ct).GetAwaiter().GetResult();
-        else TeamSite.AlertsAsync(on, keys, ct).GetAwaiter().GetResult();
-        Log($"  {what} {(on ? "activées" : "désactivées")} : {(chosen == null ? "toutes" : string.Join(", ", chosen))}");
+        if (s.Type == StepType.Rewards) TeamSite.RewardsAsync(on, ct).GetAwaiter().GetResult();
+        else TeamSite.AlertsAsync(on, ct).GetAwaiter().GetResult();
+        Log($"  {(s.Type == StepType.Rewards ? "récompenses" : "alertes")} {(on ? "activées" : "désactivées")}");
     }
 
     void Launch(Step s)

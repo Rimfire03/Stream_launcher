@@ -104,10 +104,8 @@ static class Ui
         StepType.Tray => ($"Ouvrir « {s.TrayName} » depuis la zone de notification", $"bouton {(s.Button == MouseBtn.Right ? "droit" : "gauche")}{(s.Double ? " · double-clic" : "")}"),
         StepType.Chat => ("Ouvrir le chat unifié", "Twitch, Kick et YouTube dans une fenêtre dédiée"),
         StepType.Show => ($"Afficher {(s.Process != "" ? s.Process : "une application")}", "fenêtre affichée, même si l'application est cachée dans la zone de notification"),
-        StepType.Rewards => ($"{Fr.Of(s.Toggle)} {(s.TeamAll ? "toutes les récompenses de points" : s.TeamRewards == "" ? "des récompenses (aucune choisie)" : s.TeamRewards)}",
-            "Site Team Rimfire" + (s.TeamAll ? " · pause générale, les réglages de chaque récompense ne changent pas" : "")),
-        StepType.Alerts => ($"{Fr.Of(s.Toggle)} {(s.TeamAll ? "toutes les alertes" : s.TeamAlerts == "" ? "des alertes (aucune choisie)" : "les alertes " + s.TeamAlerts)}",
-            "Site Team Rimfire" + (s.TeamAll ? " · interrupteur général des alertes" : "")),
+        StepType.Rewards => ($"{Fr.Of(s.Toggle)} toutes les récompenses de points", "Site Team Rimfire · pause générale, le réglage de chaque récompense ne change pas"),
+        StepType.Alerts => ($"{Fr.Of(s.Toggle)} toutes les alertes", "Site Team Rimfire · interrupteur général des alertes"),
         StepType.Obs when s.ObsAction != ObsActionKind.Scene => (Fr.Of(s.ObsAction),
             "OBS Studio" + (s.ObsAction == ObsActionKind.StartStream && s.ObsStopStream || s.ObsAction == ObsActionKind.StartRecord && s.ObsStopRecord ? " · s'arrête avec le live" : "") + $" · {s.ObsHost}"),
         StepType.Obs => (s.ObsScene != "" ? $"Activer la scène « {s.ObsScene} »" : s.ObsCollection != "" ? $"Charger la collection « {s.ObsCollection} »" : $"Charger le profil « {s.ObsProfile} »",
@@ -145,8 +143,7 @@ class StepView : ICustomTypeDescriptor
             case StepType.Tray: h.UnionWith(new[] { "TrayName", "Button", "Double", "KeepOpen" }); break;
             case StepType.Chat: h.Add("KeepOpen"); break;
             case StepType.Show: h.UnionWith(new[] { "Process", "KeepOpen" }); break;
-            case StepType.Rewards: h.UnionWith(new[] { "Toggle", "TeamAll" }); if (!s.TeamAll) h.Add("TeamRewards"); break;
-            case StepType.Alerts: h.UnionWith(new[] { "Toggle", "TeamAll" }); if (!s.TeamAll) h.Add("TeamAlerts"); break;
+            case StepType.Rewards or StepType.Alerts: h.Add("Toggle"); break;
             case StepType.Obs:
                 h.UnionWith(new[] { "ObsHost", "ObsPassword", "ObsAction" });
                 if (s.ObsAction == ObsActionKind.Scene) h.UnionWith(new[] { "ObsProfile", "ObsCollection", "ObsScene" });
