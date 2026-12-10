@@ -8,7 +8,7 @@ using System.Text.Json;
 static class Live
 {
     record WinRef(long H, uint Pid);
-    record State(DateTime Started, long[] Before, WinRef[] Touched, string[]? Keep = null, long[]? KeepWindows = null, ObsStop[]? ObsStops = null, string[]? Owned = null, bool CloseChat = false, Dictionary<uint, long>? OwnedPids = null); // OwnedPids: pid -> start time ticks, so a reused pid is not mistaken for the original process
+    record State(DateTime Started, long[] Before, WinRef[] Touched, string[]? Keep = null, long[]? KeepWindows = null, ObsStop[]? ObsStops = null, string[]? Owned = null, bool CloseChat = false, Dictionary<uint, long>? OwnedPids = null, Dictionary<string, bool>? SiteRestore = null); // OwnedPids: pid -> start time ticks, so a reused pid is not mistaken for the original process
 
     static long StartOf(uint pid)
     {
@@ -81,7 +81,8 @@ static class Live
                 .Select(s => Path.GetFileNameWithoutExtension(s.Exe)).Concat(runner.KeepProcesses).ToArray();
             var state = new State(DateTime.Now, before, runner.Touched.Select(t => new WinRef((long)t.H, t.Pid)).ToArray(), keep, runner.KeepWindows.Select(h => (long)h).ToArray(), runner.ObsStops.ToArray(),
                 p.Steps.Where(s => s.Enabled && s.Type == StepType.Launch && !string.IsNullOrWhiteSpace(s.Exe)).Select(s => Path.GetFileNameWithoutExtension(s.Exe)).ToArray(),
-                runner.ChatOpened && !runner.ChatKeep, Native.WithDescendants(runner.LaunchedPids).Select(pid => (pid, t: StartOf(pid))).Where(x => x.t != 0).ToDictionary(x => x.pid, x => x.t));
+                runner.ChatOpened && !runner.ChatKeep, Native.WithDescendants(runner.LaunchedPids).Select(pid => (pid, t: StartOf(pid))).Where(x => x.t != 0).ToDictionary(x => x.pid, x => x.t),
+                runner.SiteRestores.Count > 0 ? new Dictionary<string, bool>(runner.SiteRestores) : null);
             File.WriteAllText(FileOf(p.Name), JsonSerializer.Serialize(state));
             lock (cache) cache.Remove(p.Name);
         }
@@ -101,6 +102,15 @@ static class Live
                 if (!on) continue;
                 try { ObsSession.RunAction(stop.Host, stop.Password, kind, 10000, CancellationToken.None); log($"  OBS : {what} arrêté"); }
                 catch (Exception e) { log($"  OBS : {what} non arrêté ({e.Message})"); }
+            }
+        }
+        if (state.SiteRestore is { Count: > 0 } site) // Team Rimfire modules back to the state they had before the live
+        {
+            foreach (var (value, ids) in new[] { (true, site.Where(kv => kv.Value).Select(kv => kv.Key).ToArray()), (false, site.Where(kv => !kv.Value).Select(kv => kv.Key).ToArray()) })
+            {
+                if (ids.Length == 0) continue;
+                try { using var cts = new CancellationTokenSource(20000); var done = TeamSite.ModulesAsync(value, ids, cts.Token).GetAwaiter().GetResult(); log($"  site Team Rimfire : remis {(value ? "activé(s)" : "désactivé(s)")} : {string.Join(", ", done)}"); }
+                catch (Exception e) { log($"  site Team Rimfire : non remis ({e.Message})"); }
             }
         }
         var before = state.Before.ToHashSet();

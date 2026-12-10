@@ -103,7 +103,7 @@ static class Ui
         StepType.Tray => ($"Ouvrir « {s.TrayName} » depuis la zone de notification", $"bouton {(s.Button == MouseBtn.Right ? "droit" : "gauche")}{(s.Double ? " · double-clic" : "")}"),
         StepType.Chat => ("Ouvrir le chat unifié", "Twitch, Kick et YouTube dans une fenêtre dédiée"),
         StepType.Show => ($"Afficher {(s.Process != "" ? s.Process : "une application")}", "fenêtre affichée, même si l'application est cachée dans la zone de notification"),
-        StepType.SiteModules => ($"{Fr.Of(s.Toggle)} des modules du site", s.SiteModules == "" ? "Site Team Rimfire · aucun module choisi" : "Site Team Rimfire · " + TeamSite.Names(s.SiteModules)),
+        StepType.SiteModules => ($"{Fr.Of(s.Toggle)} des modules du site", s.SiteModules == "" ? "Site Team Rimfire · aucun module choisi" : "Site Team Rimfire · " + TeamSite.Names(s.SiteModules) + (s.SiteRestore ? " · remis à l'arrêt du live" : "")),
         StepType.Obs when s.ObsAction != ObsActionKind.Scene => (Fr.Of(s.ObsAction),
             "OBS Studio" + (s.ObsAction == ObsActionKind.StartStream && s.ObsStopStream || s.ObsAction == ObsActionKind.StartRecord && s.ObsStopRecord ? " · s'arrête avec le live" : "") + $" · {s.ObsHost}"),
         StepType.Obs => (s.ObsScene != "" ? $"Activer la scène « {s.ObsScene} »" : s.ObsCollection != "" ? $"Charger la collection « {s.ObsCollection} »" : $"Charger le profil « {s.ObsProfile} »",
@@ -141,7 +141,7 @@ class StepView : ICustomTypeDescriptor
             case StepType.Tray: h.UnionWith(new[] { "TrayName", "Button", "Double", "KeepOpen" }); break;
             case StepType.Chat: h.Add("KeepOpen"); break;
             case StepType.Show: h.UnionWith(new[] { "Process", "KeepOpen" }); break;
-            case StepType.SiteModules: h.UnionWith(new[] { "Toggle", "SiteModules" }); break;
+            case StepType.SiteModules: h.UnionWith(new[] { "Toggle", "SiteModules", "SiteRestore" }); break;
             case StepType.Obs:
                 h.UnionWith(new[] { "ObsHost", "ObsPassword", "ObsAction" });
                 if (s.ObsAction == ObsActionKind.Scene) h.UnionWith(new[] { "ObsProfile", "ObsCollection", "ObsScene" });

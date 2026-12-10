@@ -11,6 +11,7 @@ class Runner
     /// <summary>windows the profile placed, clicked or opened (used to close the live)</summary>
     public readonly HashSet<(IntPtr H, uint Pid)> Touched = new();
     public Action? OpenChat; // opens the unified chat window (set by the GUI, or by the command line which starts the GUI)
+    public readonly Dictionary<string, bool> SiteRestores = new(StringComparer.OrdinalIgnoreCase); // Team Rimfire modules -> state before the first step touched them, put back when the live is stopped
     public readonly List<ObsStop> ObsStops = new(); // OBS outputs to stop when the live is stopped (steps with the box ticked)
     public readonly HashSet<uint> LaunchedPids = new(); // processes started by Launch steps: their descendants count as launched by the profile too
     public bool ChatOpened, ChatKeep; // chat step ran: the chat is closed at stop unless KeepOpen
@@ -78,6 +79,11 @@ class Runner
         var ids = TeamSite.Split(s.SiteModules);
         if (ids.Length == 0) throw new InvalidOperationException("aucun module choisi");
         bool on = s.Toggle == ToggleAction.Enable;
+        if (s.SiteRestore) // remember the original state (the first step to touch a module wins) before changing anything
+        {
+            var before = TeamSite.ModulesStateAsync(ct).GetAwaiter().GetResult().ToDictionary(m => m.Id, m => m.Enabled, StringComparer.OrdinalIgnoreCase);
+            foreach (var id in ids) if (before.TryGetValue(id, out var was)) SiteRestores.TryAdd(id, was);
+        }
         // the step ends only when the site answered, and its answer shows every module in the asked state
         var done = TeamSite.ModulesAsync(on, ids, ct).GetAwaiter().GetResult();
         Log($"  site Team Rimfire : confirmé, {string.Join(", ", done)} {(on ? "activé(s)" : "désactivé(s)")}");
