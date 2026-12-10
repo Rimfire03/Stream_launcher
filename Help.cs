@@ -136,14 +136,12 @@ Propriétés (catégorie « OBS Studio ») :
 Pour l'action « Choisir profil, collection et scène », l'ordre d'exécution est : profil, collection, scène. Chaque champ peut rester vide (par exemple pour ne changer que de collection). Les anciennes étapes « Scène OBS » gardent ce comportement.
 
 Si la scène n'existe pas, l'étape échoue tout de suite avec le message d'OBS ; si OBS est injoignable (fermé, WebSocket désactivé), elle réessaie puis échoue au bout du délai maximum."),
-        new("Étapes Récompenses et Alertes (site Team Rimfire)", @"Activent ou désactivent, au lancement du live, toutes les récompenses de points de chaîne ou toutes les alertes gérées par le site Team Rimfire. Twitch ne laisse modifier une récompense qu'à l'application qui l'a créée : tout passe donc par le site.
+        new("Action site Rimfire", @"Active ou désactive, au lancement du live, des modules du panel streamer du site Team Rimfire : récompenses de points de chaîne, alertes, overlays, commandes, notifications du chat, jeux, etc. Twitch ne laisse modifier une récompense qu'à l'application qui l'a créée : tout passe donc par le site.
 
 Liaison (une fois) : « Paramètres > Lier Stream Launcher au site Team Rimfire ». Une page du site s'ouvre : connecte-toi au site si besoin, vérifie que le code affiché est le même que dans l'application, puis clique « Autoriser ». L'application reçoit alors toute seule sa clé d'accès, enregistrée chiffrée (Windows, ton compte uniquement). Le même menu permet de délier. Si tu régénères la télécommande dans le panel du site, lie de nouveau.
 
-Étapes (« Ajouter une étape ») : « Récompenses de points de chaîne (site Team Rimfire) » et « Alertes (site Team Rimfire) », avec un seul réglage, Action : Activer ou Désactiver.
-- Récompenses : c'est la pause générale du site. « Désactiver » les met toutes en pause d'un coup ; « Activer » les remet en service. Le réglage propre à chaque récompense ne change pas.
-- Alertes : c'est l'interrupteur général des alertes du site.
-Si le site est injoignable ou n'est pas lié, l'étape échoue avec un message ; les autres étapes continuent."),
+Étape (« Ajouter une étape > Action site Rimfire ») : Action = Activer ou Désactiver ; Modules = la liste déroulante affiche les modules du panel (groupés comme sur le site, avec leur état actuel) : coche ceux que l'étape doit changer. La case « Tous les modules » les coche tous. Les modules réservés à la bêta n'apparaissent que si ton compte y a accès.
+Si le site est injoignable ou n'est pas lié, l'étape échoue avec un message ; les autres étapes continuent. Les anciennes étapes « Récompenses » et « Alertes » sont devenues des étapes « Action site Rimfire » (modules « channelpoints » et « alerts »)."),
         new("Twitch, Kick et YouTube (titre, jeu, tags)", @"Bouton « Infos du live » (barre du profil) : change le titre, le jeu et les tags de ta chaîne sur Twitch, Kick et YouTube en même temps (mêmes valeurs partout).
 
 Connexion (une fois par plateforme) : dans la fenêtre, clique « Connecter », puis autorise Stream Launcher dans la page de la plateforme qui s'ouvre. Rien à configurer : les versions publiées contiennent déjà les applications Twitch et Kick de Stream Launcher.

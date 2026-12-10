@@ -58,7 +58,7 @@ class Runner
                     case StepType.Browser: Browse(s, ct); break;
                     case StepType.Obs: Obs(s, ct); break;
                     case StepType.Show: Show(s, ct); break;
-                    case StepType.Rewards or StepType.Alerts: TeamRemote(s, ct); break;
+                    case StepType.SiteModules: TeamRemote(s, ct); break;
                     case StepType.Chat:
                         if (OpenChat == null) Log("  fenêtre de chat indisponible ici");
                         else { OpenChat(); ChatOpened = true; ChatKeep = s.KeepOpen; }
@@ -72,13 +72,14 @@ class Runner
         return errors;
     }
 
-    /// <summary>all the rewards (the site's general pause) or all the alerts (its general switch) of the Team Rimfire site</summary>
+    /// <summary>turns the chosen modules of the Team Rimfire site's panel on or off</summary>
     void TeamRemote(Step s, CancellationToken ct)
     {
+        var ids = TeamSite.Split(s.SiteModules);
+        if (ids.Length == 0) throw new InvalidOperationException("aucun module choisi");
         bool on = s.Toggle == ToggleAction.Enable;
-        if (s.Type == StepType.Rewards) TeamSite.RewardsAsync(on, ct).GetAwaiter().GetResult();
-        else TeamSite.AlertsAsync(on, ct).GetAwaiter().GetResult();
-        Log($"  {(s.Type == StepType.Rewards ? "récompenses" : "alertes")} {(on ? "activées" : "désactivées")}");
+        TeamSite.ModulesAsync(on, ids, ct).GetAwaiter().GetResult();
+        Log($"  site Team Rimfire : {TeamSite.Names(s.SiteModules)} {(on ? "activé(s)" : "désactivé(s)")}");
     }
 
     void Launch(Step s)

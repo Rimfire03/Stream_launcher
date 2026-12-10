@@ -1,9 +1,11 @@
+using System.ComponentModel;
+using System.Drawing.Design;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 
 /// <summary>
-/// Remote control of the Team Rimfire site: channel point rewards and alerts, all at once (the site's general pause / general switch).
+/// Remote control of the Team Rimfire site: the modules of its streamer panel (rewards, alerts, overlays...), turned on or off.
 /// Twitch only lets the app that created a reward change it, so everything goes through the site, with a secret token
 /// (generated in the site's panel, in "Télécommande Stream Launcher") that stands for the login. The token is kept encrypted like the platform tokens.
 /// </summary>
@@ -88,11 +90,39 @@ static class TeamSite
         Secrets.Save();
     }
 
-    /// <summary>reward pause: enabled = rewards available again, false = all paused (each reward keeps its own setting)</summary>
-    public static Task RewardsAsync(bool enabled, CancellationToken ct) => SendAsync(Token(), "/rewards", new { enabled, all = true }, ct);
+    /// <summary>a module of the site's streamer panel that has an on/off switch (Id = its id in the panel)</summary>
+    public record SiteModule(string Id, string Label, string Group, bool Enabled);
 
-    /// <summary>general switch of the alerts</summary>
-    public static Task AlertsAsync(bool enabled, CancellationToken ct) => SendAsync(Token(), "/alerts", new { enabled, all = true }, ct);
+    static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>every module of the panel with its current state, as the site shows it to this streamer</summary>
+    public static async Task<List<SiteModule>> ModulesStateAsync(CancellationToken ct)
+    {
+        using var r = await Http.GetAsync($"{BaseUrl}/api/remote/{Uri.EscapeDataString(Token())}/modules", ct);
+        var text = await r.Content.ReadAsStringAsync(ct);
+        if (!r.IsSuccessStatusCode) throw Failure(r.StatusCode, text);
+        using var d = JsonDocument.Parse(text);
+        var list = d.RootElement.GetProperty("modules").EnumerateArray().Select(e => new SiteModule(
+            e.GetProperty("id").GetString() ?? "", e.GetProperty("label").GetString() ?? "",
+            e.TryGetProperty("group", out var g) ? g.GetString() ?? "" : "", e.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.True)).ToList();
+        foreach (var m in list) Labels[m.Id] = m.Label;
+        return list;
+    }
+
+    /// <summary>turns the given modules on or off (all or nothing: the site refuses the whole call for an unknown id)</summary>
+    public static Task ModulesAsync(bool enabled, string[] ids, CancellationToken ct) => SendAsync(Token(), "/modules", new { enabled, ids }, ct);
+
+    public static string[] Split(string text) => text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>readable names of the saved ids (labels seen on the last read of the site, else the ids)</summary>
+    public static string Names(string ids) => string.Join(", ", Split(ids).Select(i => Labels.GetValueOrDefault(i, i)));
+
+    static Exception Failure(System.Net.HttpStatusCode code, string body)
+    {
+        string? msg = null;
+        try { msg = JsonDocument.Parse(body).RootElement.GetProperty("error").GetString(); } catch { }
+        return new InvalidOperationException("site Team Rimfire : " + (code == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : msg ?? $"erreur {(int)code}"));
+    }
 
     static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Team Rimfire non lié (Paramètres > Lier le site Team Rimfire)");
 
@@ -100,9 +130,42 @@ static class TeamSite
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/api/remote/{Uri.EscapeDataString(token)}{path}") { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
         using var r = await Http.SendAsync(req, ct);
-        if (r.IsSuccessStatusCode) return;
-        string? msg = null;
-        try { msg = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct)).RootElement.GetProperty("error").GetString(); } catch { }
-        throw new InvalidOperationException("site Team Rimfire : " + (r.StatusCode == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : msg ?? $"erreur {(int)r.StatusCode}"));
+        if (!r.IsSuccessStatusCode) throw Failure(r.StatusCode, await r.Content.ReadAsStringAsync(ct));
     }
+}
+
+/// <summary>drop-down of the panel's modules (grouped as on the site, with their current state) to tick for a "site Rimfire" step</summary>
+sealed class ModulesEditor : UITypeEditor
+{
+    public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext? c) => UITypeEditorEditStyle.DropDown;
+
+    public override object? EditValue(ITypeDescriptorContext? c, IServiceProvider provider, object? value)
+    {
+        if (provider.GetService(typeof(System.Windows.Forms.Design.IWindowsFormsEditorService)) is not System.Windows.Forms.Design.IWindowsFormsEditorService svc) return value;
+        if (!TeamSite.Connected) { MessageBox.Show("Lie d'abord le site Team Rimfire : menu Paramètres > Lier Stream Launcher au site Team Rimfire."); return value; }
+        List<TeamSite.SiteModule> modules;
+        try
+        {
+            using var cts = new CancellationTokenSource(15000);
+            modules = Task.Run(() => TeamSite.ModulesStateAsync(cts.Token)).GetAwaiter().GetResult();
+        }
+        catch (Exception e) { MessageBox.Show("Lecture impossible : " + e.Message); return value; }
+        if (modules.Count == 0) { MessageBox.Show("Aucun module sur le site."); return value; }
+        var chosen = TeamSite.Split(value as string ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var list = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, BorderStyle = BorderStyle.None };
+        list.Items.Add(new Entry("", "Tous les modules"), modules.All(m => chosen.Contains(m.Id)));
+        foreach (var m in modules.OrderBy(m => m.Group == "" ? 0 : 1).ThenBy(m => m.Group))
+            list.Items.Add(new Entry(m.Id, (m.Group == "" ? "" : m.Group + " › ") + m.Label + (m.Enabled ? "  (actif)" : "")), chosen.Contains(m.Id));
+        list.ItemCheck += (_, e) =>
+        {
+            if (e.Index != 0) return;
+            list.BeginInvoke(() => { for (int i = 1; i < list.Items.Count; i++) list.SetItemChecked(i, e.NewValue == CheckState.Checked); });
+        };
+        var panel = new Panel { Width = 420, Height = 360 };
+        panel.Controls.Add(list);
+        svc.DropDownControl(panel);
+        return string.Join("; ", list.CheckedItems.Cast<Entry>().Where(x => x.Value != "").Select(x => x.Value));
+    }
+
+    sealed record Entry(string Value, string Label) { public override string ToString() => Label; }
 }

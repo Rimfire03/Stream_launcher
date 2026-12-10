@@ -144,8 +144,7 @@ class MainForm : Form
         Item("Icône de la zone de notification (je clique dessus)", () => PickTray());
         Item("OBS Studio (scène, live, enregistrement)…", () => AddStep(new Step { Type = StepType.Obs }));
         Item("Ouvrir le chat unifié", () => AddStep(new Step { Type = StepType.Chat }));
-        Item("Récompenses de points de chaîne (site Team Rimfire)", () => AddStep(new Step { Type = StepType.Rewards }));
-        Item("Alertes (site Team Rimfire)", () => AddStep(new Step { Type = StepType.Alerts }));
+        Item("Action site Rimfire (activer / désactiver des modules)", () => AddStep(new Step { Type = StepType.SiteModules }));
         var addBtn = Ui.Btn("＋  Ajouter une étape  ▾", Ui.Kind.Primary, (s, _) => addMenu.Show((Control)s!, new Point(0, ((Control)s!).Height)));
 
         // header menus: Paramètres (application settings), Outils (helpers), Aide
@@ -188,7 +187,7 @@ class MainForm : Form
         using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("team-r.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
         new ToolTip().SetToolTip(panelBtn, "Panel streamer Team Rimfire");
         panelBtn.Click += (_, _) => _ = PanelWindow.OpenAsync(this, null);
-        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (récompenses, alertes)…";
+        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (modules du panel)…";
         TeamText();
         settingsMenu.DropDownOpening += (_, _) => TeamText();
         teamItem.Click += (_, _) =>
