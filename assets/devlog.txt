@@ -1,3 +1,5 @@
+## V1.2.3
+- Plugin Stream Deck V0.2.4 : le dernier événement affiche tous les types d'événements du site, dont les subs offerts.
 ## V1.2.2
 - Plugin Stream Deck V0.2.3 : l'affichage du dernier événement n'a plus de titre tronqué et utilise tout l'écran tactile.
 ## V1.2.1
