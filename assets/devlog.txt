@@ -1,3 +1,5 @@
+## V1.3.2
+- Plugin Stream Deck : les mises à jour du plugin sont maintenant proposées depuis les releases GitHub du plugin, sans attendre une nouvelle version de Stream Launcher.
 ## V1.3.1
 - Plugin Stream Deck V0.3.1 : les messages des événements affichent leurs emotes ; l'action « Panneau streamer » devient « Panel Streamer ».
 ## V1.3.0
