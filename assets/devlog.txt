@@ -1,4 +1,6 @@
-﻿## V1.2.0
+﻿## V1.2.1
+- Plugin Stream Deck V0.2.2 : l'affichage du dernier événement récupère l'historique réel du site et occupe toute la largeur de l'écran tactile.
+## V1.2.0
 - Plugin Stream Deck « Team Rimfire » intégré : installé automatiquement, mises à jour proposées au démarrage, bouton « Vérifier la mise à jour du plugin Stream Deck » dans le menu Aide (Stream Deck est fermé puis relancé pour appliquer la mise à jour).
 - Ligne de commande : --favorite pour appliquer un favori (titre, jeu, tags) depuis une touche Stream Deck.
 ## V1.0.30
