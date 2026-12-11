@@ -285,6 +285,7 @@ class MainForm : Form
         help.DropDownItems.Add(topics);
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("Vérifier les mises à jour…", null, (_, _) => CheckUpdate(true));
+        help.DropDownItems.Add("Vérifier la mise à jour du plugin Stream Deck…", null, (_, _) => CheckPlugin(true));
         help.DropDownItems.Add("☕ Offrir un café (Buy Me A Coffee)", null, (_, _) => OpenCoffee());
         help.DropDownItems.Add("À propos…", null, (_, _) => About());
         help.ForeColor = Color.White;
@@ -431,7 +432,7 @@ class MainForm : Form
         UpdateHeader();
         Log("Écrans : " + string.Join(" | ", Screen.AllScreens.Select(s =>
             $"{Config.Label(s.DeviceName)} {s.Bounds.Width}x{s.Bounds.Height}{(s.Primary ? " (principal)" : "")}")));
-        HandleCreated += (_, _) => BeginInvoke(() => { CheckUpdate(false); CheckPlugin(); });
+        HandleCreated += (_, _) => BeginInvoke(() => { CheckUpdate(false); CheckPlugin(false); });
     }
 
     // folds the profile list to a thin strip (the quick-launch pills in the header still start every profile)
@@ -631,31 +632,55 @@ class MainForm : Form
     }
 
     /// <summary>installs the Stream Deck plugin the first time, then offers its updates (they come with each Stream Launcher release)</summary>
-    void CheckPlugin()
+    async void CheckPlugin(bool manual)
     {
         try
         {
-            var st = StreamDeckPlugin.Status(out _, out var bundled);
-            if (bundled == null || st is StreamDeckPlugin.State.NoStreamDeck or StreamDeckPlugin.State.DevLink) return;
-            if (st == StreamDeckPlugin.State.UpToDate) { if (!cfg.PluginInstalledOnce) { cfg.PluginInstalledOnce = true; cfg.Save(); } return; }
-            if (st == StreamDeckPlugin.State.NotInstalled)
+            var st = StreamDeckPlugin.Status(out var installed, out var bundled);
+            if (bundled == null) return;
+            var ask = false; // a manual check always asks before installing
+            switch (st)
             {
-                if (cfg.PluginInstalledOnce) return; // removed on purpose
-                StreamDeckPlugin.Install();
-                cfg.PluginInstalledOnce = true; cfg.Save();
-                Log($"Plugin Stream Deck « Team Rimfire » {Updater.Format(bundled)} : installation demandée à Stream Deck");
-                return;
+                case StreamDeckPlugin.State.NoStreamDeck:
+                    if (manual) MessageBox.Show("Stream Deck n'est pas installé sur ce poste (dossier des plugins introuvable).", Text);
+                    return;
+                case StreamDeckPlugin.State.DevLink:
+                    if (manual) MessageBox.Show("Le plugin Stream Deck est un lien de développement : il n'est pas modifié par Stream Launcher.", Text);
+                    return;
+                case StreamDeckPlugin.State.UpToDate:
+                    if (!cfg.PluginInstalledOnce) { cfg.PluginInstalledOnce = true; cfg.Save(); }
+                    if (manual) MessageBox.Show($"Plugin Stream Deck à jour : {Updater.Format(installed ?? bundled)}.", Text);
+                    return;
+                case StreamDeckPlugin.State.NotInstalled:
+                    if (!manual)
+                    {
+                        if (cfg.PluginInstalledOnce) return; // removed on purpose
+                        StreamDeckPlugin.Install();
+                        cfg.PluginInstalledOnce = true; cfg.Save();
+                        Log($"Plugin Stream Deck « Team Rimfire » {Updater.Format(bundled)} : installation demandée à Stream Deck");
+                        return;
+                    }
+                    ask = MessageBox.Show($"Le plugin Stream Deck « Team Rimfire » n'est pas installé.\nInstaller {Updater.Format(bundled)} maintenant ?\nStream Deck sera fermé puis relancé s'il est ouvert.", Text, MessageBoxButtons.YesNo) == DialogResult.Yes;
+                    break;
+                default: // Outdated
+                    if (!manual && cfg.PluginDeclined == bundled.ToString()) return;
+                    if (!manual && !allowShow) { tray.ShowBalloonTip(5000, "Stream Launcher", "Mise à jour du plugin Stream Deck disponible (ouvrir l'app pour l'installer)", ToolTipIcon.Info); return; }
+                    ask = MessageBox.Show($"Une mise à jour du plugin Stream Deck « Team Rimfire » est disponible ({(installed != null ? Updater.Format(installed) + " → " : "")}{Updater.Format(bundled)}).\nL'installer maintenant ?\nStream Deck sera fermé puis relancé pour appliquer la mise à jour.", Text, MessageBoxButtons.YesNo) == DialogResult.Yes;
+                    if (!ask && !manual) { cfg.PluginDeclined = bundled.ToString(); cfg.Save(); }
+                    break;
             }
-            if (cfg.PluginDeclined == bundled.ToString()) return;
-            if (!allowShow) { tray.ShowBalloonTip(5000, "Stream Launcher", "Mise à jour du plugin Stream Deck disponible (ouvrir l'app pour l'installer)", ToolTipIcon.Info); return; }
-            if (MessageBox.Show($"Une mise à jour du plugin Stream Deck « Team Rimfire » est disponible ({Updater.Format(bundled)}).\nL'installer maintenant ?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
-            {
-                StreamDeckPlugin.Install();
-                Log($"Plugin Stream Deck : mise à jour {Updater.Format(bundled)} demandée à Stream Deck");
-            }
-            else { cfg.PluginDeclined = bundled.ToString(); cfg.Save(); }
+            if (!ask) return;
+            Log($"Plugin Stream Deck : mise en place de {Updater.Format(bundled)} (Stream Deck fermé puis relancé)");
+            await StreamDeckPlugin.InstallRestartingAsync();
+            cfg.PluginInstalledOnce = true; cfg.PluginDeclined = ""; cfg.Save();
+            Log($"Plugin Stream Deck : {Updater.Format(bundled)} installé");
+            if (manual) MessageBox.Show($"Plugin Stream Deck {Updater.Format(bundled)} installé.", Text);
         }
-        catch (Exception e) { Log("Plugin Stream Deck : " + e.Message); }
+        catch (Exception e)
+        {
+            Log("Plugin Stream Deck : " + e.Message);
+            if (manual) MessageBox.Show("Vérification impossible : " + e.Message, Text);
+        }
     }
 
     async void CheckUpdate(bool manual)
