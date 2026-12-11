@@ -1,3 +1,5 @@
+## V1.3.1
+- Plugin Stream Deck V0.3.1 : les messages des événements affichent leurs emotes ; l'action « Panneau streamer » devient « Panel Streamer ».
 ## V1.3.0
 - Plugin Stream Deck V0.3.0 : nouvelle action « Liste d'attente » pour ouvrir, fermer ou basculer la liste d'attente des viewers.
 ## V1.2.3
