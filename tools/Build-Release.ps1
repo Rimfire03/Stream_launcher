@@ -1,4 +1,4 @@
-# Publie l'exe (single-file, self-contained) puis le MSI dans dist\, signés avec le certificat global TomLine.
+﻿# Publie l'exe (single-file, self-contained) puis le MSI dans dist\, signés avec le certificat global TomLine.
 # -Publish : crée la release GitHub (tag Va.b.c depuis <Version> du csproj) avec le MSI seul (pas d'exe portable ;
 # la mise à jour automatique télécharge ce MSI).
 # Pour changer de version : modifier <Version> dans StreamLauncher.csproj (ex. 1.2.0 -> V1.2.0).
@@ -11,6 +11,8 @@ if ($Publish -and $Dev -and $branch -ne 'dev') { throw "-Dev se publie depuis la
 if ($Publish -and -not $Dev -and $branch -ne 'main') { throw "release stable depuis main (branche actuelle : $branch ; utiliser -Dev pour le canal dev)" }
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist'
+# plugin Stream Deck embarque dans l'exe (depot Streamdeck_rimfire voisin)
+& (Join-Path $PSScriptRoot 'Build-Plugin.ps1')
 # Identifiants Kick : lus dans le depot prive TomLine-signing-keys (kick/Stream-Launcher-Kick.md), ecrits dans KickSecrets.g.cs
 # (ignore par git) le temps du build seulement ; ils ne sont jamais commites dans ce depot.
 $kickFile = Join-Path $root 'KickSecrets.g.cs'

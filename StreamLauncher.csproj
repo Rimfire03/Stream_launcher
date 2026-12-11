@@ -28,6 +28,7 @@
     <EmbeddedResource Include="assets\chat-default.wav" LogicalName="chat-default.wav" />
     <EmbeddedResource Include="assets\platform-*.png" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="assets\team-r.png" LogicalName="team-r.png" />
+    <EmbeddedResource Include="assets\rimfire.streamDeckPlugin" LogicalName="rimfire.streamDeckPlugin" />
     <Compile Remove="tools\**" />
   </ItemGroup>
 </Project>

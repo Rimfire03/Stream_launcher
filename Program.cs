@@ -6,6 +6,7 @@ static class Program
     // StreamLauncher.exe --list-tray        -> prints the notification-area icon names (stdout, when redirected)
     // StreamLauncher.exe --profile "Nom"    -> toggle, headless (Stream Deck): starts the profile, or closes its windows if it is live; exit code 0 ok, 1 step errors, 2 unknown profile
     // StreamLauncher.exe --start "Nom" / --stop "Nom" -> force one direction
+    // StreamLauncher.exe --favorite "Titre" [--game "Jeu"] -> headless (Stream Deck): sends this favourite (title + game + tags) to every connected platform; exit code 0 ok, 1 platform errors, 2 unknown favourite
     // Every launch is traced in %LOCALAPPDATA%\StreamLauncher\logs\launcher.log (see RunLog).
     [STAThread]
     static int Main(string[] args)
@@ -31,6 +32,20 @@ static class Program
         {
             foreach (var n in Task.Run(Runner.ListTray).GetAwaiter().GetResult()) Console.WriteLine(n);
             return 0;
+        }
+
+        // --favorite: applies a saved favourite (title + game + tags) without opening the window
+        int fav = Array.IndexOf(args, "--favorite");
+        if (fav >= 0 && fav + 1 < args.Length)
+        {
+            string Opt(string flag) { int k = Array.IndexOf(args, flag); return k < 0 ? "" : string.Join(" ", args.Skip(k + 1).TakeWhile(x => !x.StartsWith("--"))); }
+            var title = Opt("--favorite"); var game = Opt("--game");
+            var f = StreamingStore.Current.Favorites.FirstOrDefault(x => x.Title.Equals(title, StringComparison.OrdinalIgnoreCase) && (game == "" || x.GameName.Equals(game, StringComparison.OrdinalIgnoreCase)));
+            if (f == null) { RunLog.Write($"favori introuvable : « {title} »"); return 2; }
+            var res = Task.Run(() => Streaming.ApplyAsync(f.Title, f.GameName, f.Tags)).GetAwaiter().GetResult();
+            foreach (var (p, warning, error) in res) RunLog.Write($"[favori] {p.Name} : {(error != null ? "ERREUR " + error.Message : warning ?? "ok")}");
+            RunLog.Write($"[favori] « {f.Title} » appliqué sur {res.Count} plateforme(s)");
+            return res.Any(r => r.Error != null) ? 1 : 0;
         }
 
         // --profile toggles (first call starts, next call closes the live); --start / --stop force one direction

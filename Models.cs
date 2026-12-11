@@ -175,6 +175,10 @@ class Config
     public Dictionary<string, string> ScreenNames { get; set; } = new();
     /// <summary>last version whose "Nouveautés" window was shown</summary>
     public string LastSeenVersion { get; set; } = "";
+    /// <summary>the Stream Deck plugin was installed (or found installed) once: a plugin the user removes later is not put back</summary>
+    public bool PluginInstalledOnce { get; set; }
+    /// <summary>plugin version the user declined to update to (asked again only for a newer one)</summary>
+    public string PluginDeclined { get; set; } = "";
 
     /// <summary>device name -> identity of the physical monitor when last saved: Windows renumbers \.\DISPLAYn (after a restart, a replug), steps are moved to follow their monitor</summary>
     public Dictionary<string, string> ScreenIds { get; set; } = new();
