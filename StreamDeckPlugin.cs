@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
 
 /// <summary>
 /// The Stream Deck plugin "Team Rimfire" ships inside this exe (assets\rimfire.streamDeckPlugin, built by tools\Build-Plugin.ps1 from the
-/// Streamdeck_rimfire repository). Opening a .streamDeckPlugin file makes the Stream Deck app install it and reload it by itself.
+/// Streamdeck_rimfire repository). A newer plugin published on that repository's GitHub releases is used instead (no Stream Launcher release needed). Opening a .streamDeckPlugin file makes the Stream Deck app install it and reload it by itself.
 /// </summary>
 static class StreamDeckPlugin
 {
@@ -22,7 +23,50 @@ static class StreamDeckPlugin
         return d.RootElement.TryGetProperty("Version", out var v) && Version.TryParse(v.GetString(), out var ver) ? ver : null;
     }
 
-    static ZipArchive Open() => new(Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource)!);
+    const string Repo = "Rimfire03/Streamdeck_rimfire";
+    static byte[]? remote; // newer plugin downloaded from the GitHub releases, else the bundled one is used
+
+    static byte[] Data()
+    {
+        if (remote != null) return remote;
+        using var src = Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource)!;
+        using var ms = new MemoryStream();
+        src.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    static ZipArchive Open() => new(new MemoryStream(Data()));
+
+    static Version? VersionOf(byte[] zip)
+    {
+        using var z = new ZipArchive(new MemoryStream(zip));
+        var e = z.GetEntry(Folder + "/manifest.json");
+        if (e == null) return null;
+        using var r = new StreamReader(e.Open());
+        return ReadVersion(r.ReadToEnd());
+    }
+
+    /// <summary>looks for a plugin newer than the bundled one on the GitHub releases of Streamdeck_rimfire; any failure keeps the bundled plugin</summary>
+    public static async Task RefreshRemoteAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamLauncher");
+            using var doc = JsonDocument.Parse(await http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/latest"));
+            foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+            {
+                if (a.GetProperty("name").GetString() is not { } n || !n.EndsWith(".streamDeckPlugin", StringComparison.OrdinalIgnoreCase)) continue;
+                var bytes = await http.GetByteArrayAsync(a.GetProperty("browser_download_url").GetString()!);
+                var found = VersionOf(bytes);
+                remote = null;
+                var bundled = Bundled();
+                if (found != null && (bundled == null || found > bundled)) remote = bytes;
+                return;
+            }
+        }
+        catch { /* offline, rate limit, no release yet: bundled plugin */ }
+    }
 
     public static Version? Bundled()
     {
@@ -97,8 +141,7 @@ static class StreamDeckPlugin
     public static void Install()
     {
         var file = Path.Combine(Path.GetTempPath(), "rimfire.streamDeckPlugin");
-        using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource)!)
-        using (var dst = File.Create(file)) src.CopyTo(dst);
+        File.WriteAllBytes(file, Data());
         Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
     }
 }

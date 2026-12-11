@@ -636,6 +636,7 @@ class MainForm : Form
     {
         try
         {
+            await StreamDeckPlugin.RefreshRemoteAsync();
             var st = StreamDeckPlugin.Status(out var installed, out var bundled);
             if (bundled == null) return;
             var ask = false; // a manual check always asks before installing
