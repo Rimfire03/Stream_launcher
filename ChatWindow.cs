@@ -113,6 +113,7 @@ sealed class ChatWindow : Form
             }
             if (e.KeyCode == Keys.Escape && replyTo != null) { e.SuppressKeyPress = true; SetReply(null); }
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SendAll(); }
+            if (e.KeyCode is Keys.Up or Keys.Down) { e.SuppressKeyPress = true; Recall(e.KeyCode == Keys.Up ? -1 : 1); }
         };
         input.TextChanged += (_, _) => { counter.Text = input.TextLength == 0 ? "" : $"{input.TextLength}/500"; UpdateSuggestions(); };
         input.PreviewKeyDown += (_, e) => { if (suggest.Visible && e.KeyCode == Keys.Tab) e.IsInputKey = true; };
@@ -618,10 +619,32 @@ sealed class ChatWindow : Form
 
     // ---- sending: the same message on every platform that is switched on
 
+    // typed messages and commands of the app's session (kept when the chat window is closed and reopened), recalled with Up / Down
+    static readonly List<string> history = new();
+    int historyAt = -1; // -1 = not browsing
+    string draft = "";  // what was being typed before the first Up
+
+    void Recall(int step)
+    {
+        if (historyAt < 0 || historyAt >= history.Count || input.Text != history[historyAt]) // not browsing, or the recalled text was edited
+        {
+            if (step > 0) return;
+            (historyAt, draft) = (history.Count, input.Text);
+        }
+        int to = historyAt + step;
+        if (to < 0) return;
+        historyAt = to < history.Count ? to : -1;
+        input.Text = historyAt < 0 ? draft : history[historyAt];
+        input.SelectionStart = input.TextLength;
+        suggest.Visible = false; // a recalled ":emote" or "@name" must not capture the next arrow
+    }
+
     async Task SendAll()
     {
         var text = input.Text.Trim();
         if (text == "") return;
+        if (history.Count == 0 || history[^1] != text) history.Add(text);
+        historyAt = -1;
         if (await TryCommandAsync(text)) { input.Clear(); return; }
         var parent = replyTo; // an answer goes to the platform of the message it answers
         var targets = sources.Where(s => !store.ChatOff.Contains(s.PlatformId) && (parent == null || s.PlatformId == parent.PlatformId)).ToList();
