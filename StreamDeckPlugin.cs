@@ -6,7 +6,7 @@ using System.Text.Json;
 
 /// <summary>
 /// The Stream Deck plugin "Team Rimfire" ships inside this exe (assets\rimfire.streamDeckPlugin, built by tools\Build-Plugin.ps1 from the
-/// Streamdeck_rimfire repository). A newer plugin published on that repository's GitHub releases is used instead (no Stream Launcher release needed). Opening a .streamDeckPlugin file makes the Stream Deck app install it and reload it by itself.
+/// streamdeck_raybot repository). A newer plugin published on that repository's GitHub releases is used instead (no Stream Launcher release needed). Opening a .streamDeckPlugin file makes the Stream Deck app install it and reload it by itself.
 /// </summary>
 static class StreamDeckPlugin
 {
@@ -23,7 +23,7 @@ static class StreamDeckPlugin
         return d.RootElement.TryGetProperty("Version", out var v) && Version.TryParse(v.GetString(), out var ver) ? ver : null;
     }
 
-    const string Repo = "Rimfire03/Streamdeck_rimfire";
+    const string Repo = "Rimfire03/streamdeck_raybot";
     static byte[]? remote; // newer plugin downloaded from the GitHub releases, else the bundled one is used
 
     static byte[] Data()
@@ -46,7 +46,7 @@ static class StreamDeckPlugin
         return ReadVersion(r.ReadToEnd());
     }
 
-    /// <summary>looks for a plugin newer than the bundled one on the GitHub releases of Streamdeck_rimfire; any failure keeps the bundled plugin</summary>
+    /// <summary>looks for a plugin newer than the bundled one on the GitHub releases of streamdeck_raybot; any failure keeps the bundled plugin</summary>
     public static async Task RefreshRemoteAsync()
     {
         try

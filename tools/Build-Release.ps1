@@ -11,7 +11,7 @@ if ($Publish -and $Dev -and $branch -ne 'dev') { throw "-Dev se publie depuis la
 if ($Publish -and -not $Dev -and $branch -ne 'main') { throw "release stable depuis main (branche actuelle : $branch ; utiliser -Dev pour le canal dev)" }
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist'
-# plugin Stream Deck embarque dans l'exe (depot Streamdeck_rimfire voisin)
+# plugin Stream Deck embarque dans l'exe (depot streamdeck_raybot voisin)
 & (Join-Path $PSScriptRoot 'Build-Plugin.ps1')
 # Identifiants Kick : lus dans le depot prive TomLine-signing-keys (kick/Stream-Launcher-Kick.md), ecrits dans KickSecrets.g.cs
 # (ignore par git) le temps du build seulement ; ils ne sont jamais commites dans ce depot.

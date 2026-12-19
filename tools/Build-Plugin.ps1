@@ -1,5 +1,5 @@
-# Empaquette le plugin Stream Deck (dépôt Streamdeck_rimfire) dans assets\rimfire.streamDeckPlugin, embarqué dans StreamLauncher.exe.
-param([string]$Source = (Join-Path $PSScriptRoot '..\..\Streamdeck_rimfire\fr.tomline.rimfire.sdPlugin'))
+# Empaquette le plugin Stream Deck (dépôt streamdeck_raybot) dans assets\rimfire.streamDeckPlugin, embarqué dans StreamLauncher.exe.
+param([string]$Source = (Join-Path $PSScriptRoot ('..\..\' + $(if (Test-Path (Join-Path $PSScriptRoot '..\..\streamdeck_raybot')) { 'streamdeck_raybot' } else { 'Streamdeck_rimfire' }) + '\fr.tomline.rimfire.sdPlugin')))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $src = (Resolve-Path $Source).Path
