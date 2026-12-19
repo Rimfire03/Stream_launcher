@@ -69,9 +69,9 @@ class Step
     [DisplayName("Bouton de la souris"), Category("Clic")] public MouseBtn Button { get; set; }
     [DisplayName("Double-clic"), Category("Clic"), TypeConverter(typeof(FrBool))] public bool Double { get; set; }
 
-    [DisplayName("Action"), Category("Site Team Rimfire"), Description("Activer ou désactiver les modules choisis sur le site Team Rimfire (site lié dans Paramètres).")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
-    [DisplayName("Modules"), Category("Site Team Rimfire"), Description("Modules du panel streamer à activer ou désactiver (récompenses de points de chaîne, alertes, overlays, commandes, notifications...)."), Editor(typeof(ModulesEditor), typeof(UITypeEditor))] public string SiteModules { get; set; } = "";
-    [DisplayName("Remettre à l'état initial quand j'arrête le live"), Category("Site Team Rimfire"), Description("Si oui, l'état des modules choisis est mémorisé juste avant l'étape, et un clic sur « Fermer le stream » (bouton du profil, Stream Deck, tray) les remet dans cet état sur le site. Décoché par défaut : les modules restent comme l'étape les a laissés."), TypeConverter(typeof(FrBool))] public bool SiteRestore { get; set; }
+    [DisplayName("Action"), Category("Site Raybot"), Description("Activer ou désactiver les modules choisis sur le site Raybot (site lié dans Paramètres).")] public ToggleAction Toggle { get; set; } = ToggleAction.Enable;
+    [DisplayName("Modules"), Category("Site Raybot"), Description("Modules du panel streamer à activer ou désactiver (récompenses de points de chaîne, alertes, overlays, commandes, notifications...)."), Editor(typeof(ModulesEditor), typeof(UITypeEditor))] public string SiteModules { get; set; } = "";
+    [DisplayName("Remettre à l'état initial quand j'arrête le live"), Category("Site Raybot"), Description("Si oui, l'état des modules choisis est mémorisé juste avant l'étape, et un clic sur « Fermer le stream » (bouton du profil, Stream Deck, tray) les remet dans cet état sur le site. Décoché par défaut : les modules restent comme l'étape les a laissés."), TypeConverter(typeof(FrBool))] public bool SiteRestore { get; set; }
 
     /// <summary>why this step will be skipped (missing executable...), set by <see cref="Checks.Analyze"/>; not saved</summary>
     [JsonIgnore, Browsable(false)] public string? Issue { get; set; }
@@ -93,7 +93,7 @@ class Step
         StepType.Browser => $"Ouvrir {Fr.Of(Browser)} sur {Url}",
         StepType.Chat => "Ouvrir le chat unifié",
         StepType.Show => $"Afficher l'application {Process}",
-        StepType.SiteModules => Fr.Of(Toggle) + " " + (SiteModules == "" ? "(aucun module choisi)" : TeamSite.Names(SiteModules)) + " (site Team Rimfire)" + (SiteRestore ? " · remis à l'arrêt du live" : ""),
+        StepType.SiteModules => Fr.Of(Toggle) + " " + (SiteModules == "" ? "(aucun module choisi)" : TeamSite.Names(SiteModules)) + " (site Raybot)" + (SiteRestore ? " · remis à l'arrêt du live" : ""),
         StepType.Obs when ObsAction != ObsActionKind.Scene => "OBS : " + Fr.Of(ObsAction).ToLowerInvariant() + (ObsAction == ObsActionKind.StartStream && ObsStopStream || ObsAction == ObsActionKind.StartRecord && ObsStopRecord ? " (arrêt automatique à l'arrêt du live)" : ""),
         StepType.Obs => "OBS : " + string.Join(", ", new[] { ObsProfile != "" ? $"profil « {ObsProfile} »" : "", ObsCollection != "" ? $"collection « {ObsCollection} »" : "", ObsScene != "" ? $"scène « {ObsScene} »" : "" }.Where(x => x != "")),
         StepType.Tray => $"Ouvrir depuis la zone de notification « {TrayName} » ({Fr.Of(Button)}{(Double ? " x2" : "")})",
@@ -212,7 +212,7 @@ class Config
     public static Config Load()
     {
         var c = LoadFile();
-        foreach (var st in c.Profiles.SelectMany(p => p.Steps)) // steps of the first Team Rimfire versions: now one "Action site Rimfire" step
+        foreach (var st in c.Profiles.SelectMany(p => p.Steps)) // steps of the first Raybot versions: now one "Action site Raybot" step
             if (st.Type is StepType.Rewards or StepType.Alerts) { st.SiteModules = st.Type == StepType.Rewards ? "channelpoints" : "alerts"; st.Type = StepType.SiteModules; }
         c.FollowMonitors();
         return Current = c;
@@ -259,7 +259,7 @@ static class Fr
         ["ObsActionKind.Scene"] = "Choisir profil, collection et scène", ["ObsActionKind.StartStream"] = "Démarrer le live", ["ObsActionKind.StopStream"] = "Arrêter le live",
         ["ObsActionKind.StartRecord"] = "Démarrer l'enregistrement", ["ObsActionKind.StopRecord"] = "Arrêter l'enregistrement",
         ["ObsActionKind.StartVirtualCam"] = "Démarrer la caméra virtuelle", ["ObsActionKind.StopVirtualCam"] = "Arrêter la caméra virtuelle", ["StepType.Chat"] = "Chat unifié", ["StepType.Show"] = "Afficher une application",
-        ["StepType.SiteModules"] = "Action site Rimfire", ["StepType.Rewards"] = "Récompenses de points (ancienne étape)", ["StepType.Alerts"] = "Alertes (ancienne étape)", ["ToggleAction.Enable"] = "Activer", ["ToggleAction.Disable"] = "Désactiver",
+        ["StepType.SiteModules"] = "Action site Raybot", ["StepType.Rewards"] = "Récompenses de points (ancienne étape)", ["StepType.Alerts"] = "Alertes (ancienne étape)", ["ToggleAction.Enable"] = "Activer", ["ToggleAction.Disable"] = "Désactiver",
         ["ClickMode.Element"] = "Élément (par son nom)", ["ClickMode.Coords"] = "Coordonnées dans la fenêtre",
         ["MouseBtn.Left"] = "Gauche", ["MouseBtn.Right"] = "Droit",
         ["WindowAction.Reduire"] = "Réduire", ["WindowAction.Agrandir"] = "Agrandir", ["WindowAction.Restaurer"] = "Restaurer", ["WindowAction.Deplacer"] = "Déplacer",

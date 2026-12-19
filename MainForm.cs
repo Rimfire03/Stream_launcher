@@ -144,9 +144,9 @@ class MainForm : Form
         Item("Icône de la zone de notification (je clique dessus)", () => PickTray());
         Item("OBS Studio (scène, live, enregistrement)…", () => AddStep(new Step { Type = StepType.Obs }));
         Item("Ouvrir le chat unifié", () => AddStep(new Step { Type = StepType.Chat }));
-        Item("Action site Rimfire (activer / désactiver des modules)", () => AddStep(new Step { Type = StepType.SiteModules }));
-        var siteItem = addMenu.Items[^1]; // greyed out until the Team Rimfire site is linked
-        addMenu.Opening += (_, _) => { siteItem.Enabled = TeamSite.Connected; siteItem.ToolTipText = TeamSite.Connected ? "" : "Lie d'abord le site : Paramètres > Lier Stream Launcher au site Team Rimfire"; };
+        Item("Action site Raybot (activer / désactiver des modules)", () => AddStep(new Step { Type = StepType.SiteModules }));
+        var siteItem = addMenu.Items[^1]; // greyed out until the Raybot site is linked
+        addMenu.Opening += (_, _) => { siteItem.Enabled = TeamSite.Connected; siteItem.ToolTipText = TeamSite.Connected ? "" : "Lie d'abord le site : Paramètres > Lier Stream Launcher au site Raybot"; };
         var addBtn = Ui.Btn("＋  Ajouter une étape  ▾", Ui.Kind.Primary, (s, _) => addMenu.Show((Control)s!, new Point(0, ((Control)s!).Height)));
 
         // header menus: Paramètres (application settings), Outils (helpers), Aide
@@ -180,28 +180,28 @@ class MainForm : Form
         startup.CheckedChanged += (_, _) => Autostart.Set(startup.Checked);
         settingsMenu.DropDownItems.Add(startup);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());
-        // Team Rimfire site: rewards and alerts steps (remote token generated in the site's panel)
+        // Raybot site: rewards and alerts steps (remote token generated in the site's panel)
         var teamItem = new ToolStripMenuItem();
         // "R" button (next to the platform dots, only when the site is linked): menu of the site's streamer panel sections, opened in a window of the app
-        var panelBtn = new Button { Text = "Team Rimfire", Font = Ui.Small, ForeColor = Color.White, TextImageRelation = TextImageRelation.ImageBeforeText, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, BackColor = Ui.Header, Margin = new Padding(4, 0, 0, 0), Visible = TeamSite.Connected };
+        var panelBtn = new Button { Text = "Raybot", Font = Ui.Small, ForeColor = Color.White, TextImageRelation = TextImageRelation.ImageBeforeText, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, BackColor = Ui.Header, Margin = new Padding(4, 0, 0, 0), Visible = TeamSite.Connected };
         panelBtn.Size = new Size(TextRenderer.MeasureText(panelBtn.Text, panelBtn.Font).Width + 44, 26);
         panelBtn.FlatAppearance.BorderSize = 0;
-        using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("team-r.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
-        new ToolTip().SetToolTip(panelBtn, "Panel streamer Team Rimfire");
+        using (var rs = typeof(MainForm).Assembly.GetManifestResourceStream("raybot.png")) if (rs != null) panelBtn.Image = new Bitmap(Image.FromStream(rs), 20, 20);
+        new ToolTip().SetToolTip(panelBtn, "Panel streamer Raybot");
         panelBtn.Click += (_, _) => _ = PanelWindow.OpenAsync(this, null);
-        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Team Rimfire : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Team Rimfire (modules du panel)…";
+        void TeamText() => teamItem.Text = TeamSite.Connected ? $"Site Raybot : lié ({TeamSite.Channel}) — délier" : "Lier Stream Launcher au site Raybot (modules du panel)…";
         TeamText();
         settingsMenu.DropDownOpening += (_, _) => TeamText();
         teamItem.Click += (_, _) =>
         {
             if (TeamSite.Connected)
             {
-                if (MessageBox.Show("Délier le site Team Rimfire ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { TeamSite.Disconnect(); PanelWindow.Forget(); panelBtn.Visible = false; RefreshSteps(); }
+                if (MessageBox.Show("Délier le site Raybot ? Les étapes Récompenses et Alertes échoueront tant qu'il n'est pas lié de nouveau.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { TeamSite.Disconnect(); PanelWindow.Forget(); panelBtn.Visible = false; RefreshSteps(); }
                 return;
             }
-            using var link = new LoginDialog("le site Team Rimfire", TeamSite.LinkAsync);
+            using var link = new LoginDialog("le site Raybot", TeamSite.LinkAsync);
             if (link.ShowDialog(this) == DialogResult.OK) { panelBtn.Visible = true; RefreshSteps(); }
-            if (TeamSite.Connected) MessageBox.Show($"Site Team Rimfire lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (TeamSite.Connected) MessageBox.Show($"Site Raybot lié : chaîne {TeamSite.Channel}.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
         settingsMenu.DropDownItems.Add(teamItem);
         settingsMenu.DropDownItems.Add(new ToolStripSeparator());

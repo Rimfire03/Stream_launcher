@@ -104,13 +104,13 @@ static class Live
                 catch (Exception e) { log($"  OBS : {what} non arrêté ({e.Message})"); }
             }
         }
-        if (state.SiteRestore is { Count: > 0 } site) // Team Rimfire modules back to the state they had before the live
+        if (state.SiteRestore is { Count: > 0 } site) // Raybot modules back to the state they had before the live
         {
             foreach (var (value, ids) in new[] { (true, site.Where(kv => kv.Value).Select(kv => kv.Key).ToArray()), (false, site.Where(kv => !kv.Value).Select(kv => kv.Key).ToArray()) })
             {
                 if (ids.Length == 0) continue;
-                try { using var cts = new CancellationTokenSource(20000); var done = TeamSite.ModulesAsync(value, ids, cts.Token).GetAwaiter().GetResult(); log($"  site Team Rimfire : remis {(value ? "activé(s)" : "désactivé(s)")} : {string.Join(", ", done)}"); }
-                catch (Exception e) { log($"  site Team Rimfire : non remis ({e.Message})"); }
+                try { using var cts = new CancellationTokenSource(20000); var done = TeamSite.ModulesAsync(value, ids, cts.Token).GetAwaiter().GetResult(); log($"  site Raybot : remis {(value ? "activé(s)" : "désactivé(s)")} : {string.Join(", ", done)}"); }
+                catch (Exception e) { log($"  site Raybot : non remis ({e.Message})"); }
             }
         }
         var before = state.Before.ToHashSet();

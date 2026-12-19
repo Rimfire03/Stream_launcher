@@ -2,7 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 /// <summary>
-/// The streamer panel of the Team Rimfire site in a window of the app (WebView2, the Edge engine of Windows): no browser opens,
+/// The streamer panel of the Raybot site in a window of the app (WebView2, the Edge engine of Windows): no browser opens,
 /// no password is typed: the site gives a one-time address that logs the linked streamer in.
 /// </summary>
 sealed class PanelWindow : Form
@@ -14,7 +14,7 @@ sealed class PanelWindow : Form
 
     PanelWindow()
     {
-        Text = "Panel streamer — Team Rimfire";
+        Text = "Panel streamer — Raybot";
         Size = new Size(1280, 860);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(24, 22, 33);
@@ -66,7 +66,7 @@ sealed class PanelWindow : Form
             else if (Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == Uri.UriSchemeHttps) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
         };
         core.NavigationCompleted += (_, _) => status.Visible = false;
-        core.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "Panel streamer — Team Rimfire" : core.DocumentTitle + " — Team Rimfire";
+        core.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "Panel streamer — Raybot" : core.DocumentTitle + " — Raybot";
         status.Visible = true;
     }
 

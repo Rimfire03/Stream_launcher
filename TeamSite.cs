@@ -5,15 +5,15 @@ using System.Text;
 using System.Text.Json;
 
 /// <summary>
-/// Remote control of the Team Rimfire site: the modules of its streamer panel (rewards, alerts, overlays...), turned on or off.
+/// Remote control of the Raybot site: the modules of its streamer panel (rewards, alerts, overlays...), turned on or off.
 /// Twitch only lets the app that created a reward change it, so everything goes through the site, with a secret token
 /// (generated in the site's panel, in "Télécommande Stream Launcher") that stands for the login. The token is kept encrypted like the platform tokens.
 /// </summary>
 static class TeamSite
 {
-    const string DefaultUrl = "https://www.rimfire.fr";
+    const string DefaultUrl = "https://raybot.fr";
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
-    static PlatformAuth Auth => Secrets.Of("team-rimfire"); // Access = token, UserName = channel
+    static PlatformAuth Auth => Secrets.Of("raybot"); // Access = token, UserName = channel
 
     static string BaseUrl => (Environment.GetEnvironmentVariable("STREAMLAUNCHER_TEAM_URL") ?? DefaultUrl).TrimEnd('/');
 
@@ -34,7 +34,7 @@ static class TeamSite
         var end = DateTime.UtcNow.AddSeconds(start.TryGetProperty("expiresIn", out var ex) ? ex.GetInt32() : 600);
         // only the path and the code of the returned address are used: the site can write its internal host there (behind its proxy), the app already knows the public one
         if (!Uri.TryCreate(url, UriKind.Absolute, out var given) || !given.AbsolutePath.StartsWith("/lier-stream-launcher", StringComparison.Ordinal))
-            throw new InvalidOperationException("site Team Rimfire : adresse de liaison invalide");
+            throw new InvalidOperationException("site Raybot : adresse de liaison invalide");
         var page = new Uri(BaseUrl + given.PathAndQuery);
         info($"Dans la page du site qui s'ouvre, connecte-toi si besoin, vérifie que le code est :\n\n{userCode}\n\npuis clique « Autoriser » (en attente…)");
         if (Environment.GetEnvironmentVariable("STREAMLAUNCHER_NO_BROWSER") != null) File.WriteAllText(Path.Combine(Json.Dir, "last-browser-url.txt"), url); // tests only
@@ -66,7 +66,7 @@ static class TeamSite
         {
             string? msg = null;
             try { msg = JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(); } catch { }
-            throw new InvalidOperationException("site Team Rimfire : " + (msg ?? $"erreur {(int)r.StatusCode}"));
+            throw new InvalidOperationException("site Raybot : " + (msg ?? $"erreur {(int)r.StatusCode}"));
         }
         using var d = JsonDocument.Parse(text);
         return d.RootElement.Clone();
@@ -78,7 +78,7 @@ static class TeamSite
         var r = await PostAsync($"/api/remote/{Uri.EscapeDataString(Token())}/panel", new { section }, ct);
         // like the link address: only path and query are kept, the host is the one the app knows
         var given = new Uri(r.GetProperty("url").GetString() ?? "", UriKind.Absolute);
-        if (!given.AbsolutePath.StartsWith("/api/remote/panel-login", StringComparison.Ordinal)) throw new InvalidOperationException("site Team Rimfire : adresse du panel invalide");
+        if (!given.AbsolutePath.StartsWith("/api/remote/panel-login", StringComparison.Ordinal)) throw new InvalidOperationException("site Raybot : adresse du panel invalide");
         return new Uri(BaseUrl + given.PathAndQuery);
     }
 
@@ -132,10 +132,10 @@ static class TeamSite
     {
         string? msg = null;
         try { msg = JsonDocument.Parse(body).RootElement.GetProperty("error").GetString(); } catch { }
-        return new InvalidOperationException("site Team Rimfire : " + (code == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : msg ?? $"erreur {(int)code}"));
+        return new InvalidOperationException("site Raybot : " + (code == System.Net.HttpStatusCode.NotFound ? "liaison refusée (jeton régénéré sur le site ?), lie de nouveau le site" : msg ?? $"erreur {(int)code}"));
     }
 
-    static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Team Rimfire non lié (Paramètres > Lier le site Team Rimfire)");
+    static string Token() => Connected ? Auth.Access : throw new InvalidOperationException("site Raybot non lié (Paramètres > Lier le site Raybot)");
 
     static async Task<string> SendAsync(string token, string path, object body, CancellationToken ct)
     {
@@ -147,7 +147,7 @@ static class TeamSite
     }
 }
 
-/// <summary>drop-down of the panel's modules (grouped as on the site, with their current state) to tick for a "site Rimfire" step</summary>
+/// <summary>drop-down of the panel's modules (grouped as on the site, with their current state) to tick for a "site Raybot" step</summary>
 sealed class ModulesEditor : UITypeEditor
 {
     public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext? c) => UITypeEditorEditStyle.DropDown;
@@ -155,7 +155,7 @@ sealed class ModulesEditor : UITypeEditor
     public override object? EditValue(ITypeDescriptorContext? c, IServiceProvider provider, object? value)
     {
         if (provider.GetService(typeof(System.Windows.Forms.Design.IWindowsFormsEditorService)) is not System.Windows.Forms.Design.IWindowsFormsEditorService svc) return value;
-        if (!TeamSite.Connected) { MessageBox.Show("Lie d'abord le site Team Rimfire : menu Paramètres > Lier Stream Launcher au site Team Rimfire."); return value; }
+        if (!TeamSite.Connected) { MessageBox.Show("Lie d'abord le site Raybot : menu Paramètres > Lier Stream Launcher au site Raybot."); return value; }
         List<TeamSite.SiteModule> modules;
         try
         {
