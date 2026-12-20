@@ -757,7 +757,7 @@ sealed class ChatSettingsDialog : Form
     const string DefaultDevice = "Sortie par défaut de Windows";
     readonly ComboBox device = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
     string DeviceName() => device.SelectedItem as string is { } d && d != DefaultDevice ? d : "";
-    readonly TextBox excluded = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 440, Height = 90 };
+    readonly TextBox excluded = new() { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, Width = 440, Height = 90 };
     readonly Dictionary<string, CheckBox> kinds = new();
 
     public ChatSettingsDialog()
