@@ -434,7 +434,7 @@ sealed class ChatView : Control
             int k = ModHit(e.Location);
             if (row != hover || k >= 0) { hover = row; Invalidate(); } // k >= 0: repaint the highlighted button
             modTip.SetToolTip(this, k >= 0 ? ModButtons[k].Tip : null);
-            Cursor = k >= 0 ? Cursors.Hand : Cursors.Default;
+            Cursor = k >= 0 || LinkAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
             return;
         }
         if (e.Y < 0) offset = Math.Clamp(offset - 20, 0, MaxOffset); // dragging past an edge scrolls
@@ -488,7 +488,7 @@ sealed class ChatView : Control
             ModClicked?.Invoke(mr.M, ModButtons[mk].Id, PointToScreen(e.Location));
             return;
         }
-        if (e.Button == MouseButtons.Left && selecting) { selecting = false; Capture = false; if (Range() == null) anchorM = caretM = null; Invalidate(); }
+        if (e.Button == MouseButtons.Left && selecting) { selecting = false; Capture = false; if (Range() == null) { anchorM = caretM = null; if (LinkAt(e.Location) is { } url) OpenLink(url); } Invalidate(); }
         if (e.Button != MouseButtons.Right) return;
         int y = -offset;
         for (int i = 0; i < items.Count; i++)
@@ -536,7 +536,42 @@ sealed class ChatView : Control
     }
 
     /// <summary>one word or one emote, placed in a row (x, and the line it sits on)</summary>
-    sealed record Piece(string? Word, Image? Image, int X, int Line, int W, int H, bool Gif = false);
+    sealed record Piece(string? Word, Image? Image, int X, int Line, int W, int H, bool Gif = false, string? Url = null);
+
+    // ---- links: http(s) URLs and bare domains (raybot.fr/commandes) are underlined and open in the default browser on click
+    static readonly System.Text.RegularExpressions.Regex LinkRx = new(
+        @"^(?:https?://[^\s/$.?#][^\s]*|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:fr|com|net|org|tv|gg|io|be|ch|ca|eu|co|me|ly|app|dev|xyz|info|uk|de|es|it|us|live|gl|link|stream)(?::\d+)?(?:[/?#][^\s]*)?)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    static readonly Color LinkColor = ColorTranslator.FromHtml("#6CB2FF");
+
+    /// <summary>the URL a word stands for (trailing punctuation left out), or null; only http and https ever come out</summary>
+    static string? LinkUrl(string word)
+    {
+        var w = word.TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '\'', '"');
+        if (w.Length < 4 || !LinkRx.IsMatch(w)) return null;
+        if (!w.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !w.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) w = "https://" + w;
+        return Uri.TryCreate(w, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u.AbsoluteUri : null;
+    }
+
+    string? LinkAt(Point pt)
+    {
+        if (RowAt(pt.Y) is not { } r) return null;
+        var (px, _) = Prefix(r.M);
+        var (pieces, lines, _) = Flow(r.M, px, Wide);
+        int y = r.Y + Hdr(r.M) + 3;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (pt.Y < y + lines[i] + 1)
+                return pieces.FirstOrDefault(p => p.Url != null && p.Line == i && pt.X >= p.X && pt.X < p.X + p.W)?.Url;
+            y += lines[i] + 1;
+        }
+        return null;
+    }
+
+    static void OpenLink(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+    }
 
     /// <returns>the pieces, the height of each line, and the row height</returns>
     (List<Piece> Pieces, List<int> Lines, int Height) Flow(ChatMessage m, int prefixWidth, int width)
@@ -548,10 +583,10 @@ sealed class ChatView : Control
         int line = 0, x = prefixWidth;
 
         void NewLine() { line++; lines.Add(bodyH); x = left; }
-        void Place(string? word, Image? img, int w, int h, bool gif = false)
+        void Place(string? word, Image? img, int w, int h, bool gif = false, string? url = null)
         {
             if (x + w > right && x > (line == 0 ? prefixWidth : left)) NewLine();
-            pieces.Add(new Piece(word, img, x, line, w, h, gif));
+            pieces.Add(new Piece(word, img, x, line, w, h, gif, url));
             lines[line] = Math.Max(lines[line], h);
             x += w + spaceW;
         }
@@ -559,7 +594,8 @@ sealed class ChatView : Control
         void Word(string word)
         {
             int w = Measure(word);
-            if (w <= right - left) { Place(word, null, w, bodyH); return; }
+            var url = LinkUrl(word);
+            if (w <= right - left) { Place(word, null, w, bodyH, url: url); return; }
             // longer than a whole line: cut it
             int from = 0;
             while (from < word.Length)
@@ -567,7 +603,7 @@ sealed class ChatView : Control
                 int n = word.Length - from;
                 while (n > 1 && Measure(word.Substring(from, n)) > right - Math.Max(x, left)) n--;
                 var part = word.Substring(from, n);
-                Place(part, null, Measure(part), bodyH);
+                Place(part, null, Measure(part), bodyH, url: url);
                 from += n;
                 if (from < word.Length) NewLine();
             }
@@ -583,6 +619,7 @@ sealed class ChatView : Control
         {
             foreach (var w in s.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
+                if (LinkUrl(w) != null) { Word(w); continue; }
                 if (emojis && m.PlatformId == "twitch" && Emotes.TryThirdParty(w, out var tp)) { ThirdParty(tp, w); continue; }
                 if (!emojis || !w.Any(c => c >= 0x2190)) { Word(w); continue; } // no emoji can be in this word
                 var run = new StringBuilder();
@@ -741,7 +778,11 @@ sealed class ChatView : Control
                 using var b = new SolidBrush(hl);
                 g.FillRectangle(b, r.X + p.X - 1, lineTop[p.Line], p.W + (joined ? spaceW : 1) + 1, lines[p.Line]);
             }
-            if (p.Word != null) TextRenderer.DrawText(g, p.Word, body, new Point(r.X + p.X, py), color, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            if (p.Word != null)
+            {
+                TextRenderer.DrawText(g, p.Word, body, new Point(r.X + p.X, py), p.Url != null && !m.System ? LinkColor : color, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                if (p.Url != null && !m.System) { using var pen = new Pen(LinkColor); g.DrawLine(pen, r.X + p.X, py + p.H - 1, r.X + p.X + p.W, py + p.H - 1); }
+            }
             else if (p.Image != null && p.Gif) { Animate(p.Image); g.DrawImage(p.Image, new Rectangle(r.X + p.X, py, p.W, p.H)); gifVisible = true; }
             else if (p.Image != null) g.DrawImage(p.Image, new Rectangle(r.X + p.X, py + 1, p.W, p.H - 2));
         }
