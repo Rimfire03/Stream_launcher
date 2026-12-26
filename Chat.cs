@@ -728,7 +728,7 @@ sealed class YouTubeChatSource : ChatSource
         {
             case "textMessageEvent":
                 var text = sn.GetProperty("displayMessage").GetString() ?? "";
-                return new ChatMessage(DateTime.Now, "youtube", author, text, Kind: ChatKinds.GifLink.IsMatch(text) ? "gif" : "message", Badges: ytBadges, UserId: authorId, MessageId: itemId);
+                return new ChatMessage(DateTime.Now, "youtube", author, text, Kind: ChatKinds.GifLink.IsMatch(text) ? "gif" : "message", Badges: ytBadges, UserId: authorId, MessageId: itemId, Emotes: YouTubeEmotes.Spans(text));
             case "messageDeletedEvent": // author = the moderator
                 return new ChatMessage(DateTime.Now, "youtube", author, "a supprimé un message", Kind: "moderation", Extra: "Modération", MessageId: D("messageDeletedDetails", "deletedMessageId"));
             case "userBannedEvent":
@@ -738,14 +738,14 @@ sealed class YouTubeChatSource : ChatSource
                 var secs = ban.ValueKind == JsonValueKind.Object && ban.TryGetProperty("banDurationSeconds", out var bd) && long.TryParse(bd.ToString(), out var s) ? (int)s : 0;
                 return new ChatMessage(DateTime.Now, "youtube", B("displayName") is { Length: > 0 } bn ? bn : "?", (secs > 0 ? "exclu " + TwitchChatSource.DurationText(secs) : "banni") + " par " + author, Kind: "moderation", Extra: "Modération", UserId: B("channelId"));
             case "superChatEvent":
-                return new ChatMessage(DateTime.Now, "youtube", author, D("superChatDetails", "userComment"), Kind: "superchat", Extra: D("superChatDetails", "amountDisplayString") + " Super Chat");
+                return new ChatMessage(DateTime.Now, "youtube", author, D("superChatDetails", "userComment"), Kind: "superchat", Extra: D("superChatDetails", "amountDisplayString") + " Super Chat", Emotes: YouTubeEmotes.Spans(D("superChatDetails", "userComment")));
             case "superStickerEvent":
                 var alt = sn.TryGetProperty("superStickerDetails", out var ss) && ss.TryGetProperty("superStickerMetadata", out var md) && md.TryGetProperty("altText", out var at) ? at.GetString() ?? "" : "";
                 return new ChatMessage(DateTime.Now, "youtube", author, alt, Kind: "sticker", Extra: D("superStickerDetails", "amountDisplayString") + " Super Sticker");
             case "newSponsorEvent":
                 return new ChatMessage(DateTime.Now, "youtube", author, "devient membre", Kind: "member", Extra: "Nouveau membre");
             case "memberMilestoneChatEvent":
-                return new ChatMessage(DateTime.Now, "youtube", author, D("memberMilestoneChatDetails", "userComment"), Kind: "member", Extra: "Jalon de membre");
+                return new ChatMessage(DateTime.Now, "youtube", author, D("memberMilestoneChatDetails", "userComment"), Kind: "member", Extra: "Jalon de membre", Emotes: YouTubeEmotes.Spans(D("memberMilestoneChatDetails", "userComment")));
             case "membershipGiftingEvent":
                 return new ChatMessage(DateTime.Now, "youtube", author, "offre des adhésions", Kind: "gift", Extra: "Adhésions offertes");
             case "giftMembershipReceivedEvent":
