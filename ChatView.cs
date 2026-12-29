@@ -434,7 +434,7 @@ sealed class ChatView : Control
             int k = ModHit(e.Location);
             if (row != hover || k >= 0) { hover = row; Invalidate(); } // k >= 0: repaint the highlighted button
             modTip.SetToolTip(this, k >= 0 ? ModButtons[k].Tip : null);
-            Cursor = k >= 0 || LinkAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            Cursor = k >= 0 || LinkAt(e.Location) != null || (AuthorClicked != null && AuthorAt(e.Location) is { Mine: false }) ? Cursors.Hand : Cursors.Default;
             return;
         }
         if (e.Y < 0) offset = Math.Clamp(offset - 20, 0, MaxOffset); // dragging past an edge scrolls
@@ -479,6 +479,20 @@ sealed class ChatView : Control
 
     // ---- right click on an author name (copy the name, moderation: see ChatWindow)
     public event Action<ChatMessage, Point>? AuthorRightClicked;
+    public event Action<ChatMessage>? AuthorClicked; // left click: mention
+
+    /// <summary>the message whose author name is under the point (never for system rows or my own), or null</summary>
+    ChatMessage? AuthorAt(Point pt)
+    {
+        if (RowAt(pt.Y) is not { } r || r.M.System || r.M.PlatformId == "system") return null;
+        var m = r.M;
+        Metrics();
+        int x = Gut + Logo + 4 + (m.SourceRoom != null ? Logo + 4 : 0) + (m.Also?.Length ?? 0) * (Logo + 4);
+        if (ShowBadges && m.Badges != null) foreach (var b in m.Badges) if (ChatBadges.Known(b)) x += Logo + 2;
+        int w = TextRenderer.MeasureText(m.Author, bold, new Size(int.MaxValue, 0), TextFormatFlags.NoPadding).Width;
+        int top = r.Y + Hdr(m);
+        return pt.X >= x && pt.X <= x + w + 2 && pt.Y >= top && pt.Y <= top + 3 + Logo + 6 ? m : null;
+    }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
@@ -488,25 +502,8 @@ sealed class ChatView : Control
             ModClicked?.Invoke(mr.M, ModButtons[mk].Id, PointToScreen(e.Location));
             return;
         }
-        if (e.Button == MouseButtons.Left && selecting) { selecting = false; Capture = false; if (Range() == null) { anchorM = caretM = null; if (LinkAt(e.Location) is { } url) OpenLink(url); } Invalidate(); }
-        if (e.Button != MouseButtons.Right) return;
-        int y = -offset;
-        for (int i = 0; i < items.Count; i++)
-        {
-            if (e.Y >= y && e.Y < y + heights[i])
-            {
-                var m = items[i];
-                if (m.System || m.PlatformId == "system") return;
-                Metrics();
-                int x = Gut + Logo + 4 + (m.SourceRoom != null ? Logo + 4 : 0) + (m.Also?.Length ?? 0) * (Logo + 4);
-                if (ShowBadges && m.Badges != null) foreach (var b in m.Badges) if (ChatBadges.Known(b)) x += Logo + 2;
-                int w = TextRenderer.MeasureText(m.Author, bold, new Size(int.MaxValue, 0), TextFormatFlags.NoPadding).Width;
-                if (e.X >= x && e.X <= x + w + 2 && e.Y >= y + Hdr(m) && e.Y <= y + Hdr(m) + 3 + Logo + 6) AuthorRightClicked?.Invoke(m, e.Location);
-                return;
-            }
-            y += heights[i];
-            if (y > ClientSize.Height) return;
-        }
+        if (e.Button == MouseButtons.Left && selecting) { selecting = false; Capture = false; if (Range() == null) { anchorM = caretM = null; if (LinkAt(e.Location) is { } url) OpenLink(url); else if (AuthorAt(e.Location) is { Mine: false } who) AuthorClicked?.Invoke(who); } Invalidate(); }
+        if (e.Button == MouseButtons.Right && AuthorAt(e.Location) is { } m) AuthorRightClicked?.Invoke(m, e.Location);
     }
 
     // ---- layout: the prefix (time, logo, badges, name, label) is drawn by hand, then the text is flowed word by word and emote by emote

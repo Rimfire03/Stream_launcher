@@ -95,6 +95,7 @@ sealed class ChatWindow : Form
         KeyPreview = true;
         KeyDown += (_, e) =>
         {
+            if (e.Alt) return; // AltGr arrives as Ctrl+Alt: AltGr+0 is "@" on an AZERTY keyboard
             if (e.Control && e.KeyCode == Keys.F) { e.SuppressKeyPress = true; ToggleSearch(); }
             else if (e.Control && e.KeyCode is Keys.D0 or Keys.NumPad0) { e.SuppressKeyPress = true; ResetZoom(); }
         };
@@ -123,6 +124,7 @@ sealed class ChatWindow : Form
         view.FontSizeChanged += size => { store.ChatFontSize = size; store.Save(); };
         FormClosing += (_, _) => { if (store.ChatFontSize != view.FontSize) { store.ChatFontSize = view.FontSize; store.Save(); } }; // belt and braces: the size in use is always the one kept
         view.AuthorRightClicked += ShowAuthorMenu;
+        view.AuthorClicked += m => Insert("@" + m.Author.TrimStart('@'));
         view.ModClicked += OnModClicked;
         view.CanModerate = m => !m.Mine && !m.System && m.Kind != "moderation" && m.PlatformId != "system" && sources.Any(s => s.PlatformId == m.PlatformId);
         foreach (var s in sources)
@@ -325,15 +327,21 @@ sealed class ChatWindow : Form
 
     // ---- emotes: suggestions while typing a word, and a picker
 
-    List<Emotes.Info> suggested = new();
+    List<(string Name, string? Url, string PlatformId)> suggested = new(); // an emote (Url) or a "@name" (platform logo)
 
     void UpdateSuggestions()
     {
         int caret = input.SelectionStart;
         var before = input.Text[..Math.Min(caret, input.TextLength)];
         var word = before[(before.LastIndexOf(' ') + 1)..];
-        if (word.Length < 2 || word.StartsWith('/') || word.StartsWith('@')) { suggest.Visible = false; return; }
-        suggested = Emotes.All.Where(i => i.Name.StartsWith(word, StringComparison.OrdinalIgnoreCase) && i.Name != word).Take(8).ToList();
+        if (word.StartsWith('@'))
+            suggested = view.Snapshot().AsEnumerable().Reverse() // the latest talkers first
+                .Where(m => !m.Mine && !m.System && m.Kind != "moderation" && m.PlatformId != "system")
+                .Select(m => ("@" + m.Author.TrimStart('@'), (string?)null, m.PlatformId))
+                .DistinctBy(s => s.Item1, StringComparer.OrdinalIgnoreCase)
+                .Where(s => s.Item1.StartsWith(word, StringComparison.OrdinalIgnoreCase) && s.Item1 != word).Take(8).ToList();
+        else if (word.Length < 2 || word.StartsWith('/')) { suggest.Visible = false; return; }
+        else suggested = Emotes.All.Where(i => i.Name.StartsWith(word, StringComparison.OrdinalIgnoreCase) && i.Name != word).Take(8).Select(i => (i.Name, (string?)i.Url, "")).ToList();
         if (suggested.Count == 0) { suggest.Visible = false; return; }
         suggest.Items.Clear();
         foreach (var i in suggested) suggest.Items.Add(i.Name);
@@ -350,8 +358,9 @@ sealed class ChatWindow : Form
         if (e.Index < 0 || e.Index >= suggested.Count) return;
         e.DrawBackground();
         var info = suggested[e.Index];
-        var img = ChatBadges.GetUrl(info.Url);
-        if (img != null) e.Graphics.DrawImage(img, new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 3, 20, 20));
+        var img = info.Url == null ? null : ChatBadges.GetUrl(info.Url);
+        if (info.Url == null) PlatformLogos.Draw(e.Graphics, info.PlatformId, new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 3, 20, 20));
+        else if (img != null) e.Graphics.DrawImage(img, new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 3, 20, 20));
         TextRenderer.DrawText(e.Graphics, info.Name, e.Font, new Point(e.Bounds.X + 30, e.Bounds.Y + 4), e.ForeColor);
     }
 
@@ -372,14 +381,18 @@ sealed class ChatWindow : Form
         var p = new EmotePicker();
         var at = input.PointToScreen(new Point(0, 0));
         p.Location = new Point(Math.Max(0, at.X), Math.Max(0, at.Y - p.Height - 4));
-        p.Picked += name =>
-        {
-            int caret = input.SelectionStart;
-            input.Text = input.Text[..caret] + name + " " + input.Text[caret..];
-            input.SelectionStart = caret + name.Length + 1;
-        };
+        p.Picked += Insert;
         p.FormClosed += (_, _) => input.Focus();
         p.Show(this);
+    }
+
+    void Insert(string word)
+    {
+        int caret = input.SelectionStart;
+        var gap = caret > 0 && input.Text[caret - 1] != ' ' ? " " : "";
+        input.Text = input.Text[..caret] + gap + word + " " + input.Text[caret..];
+        input.SelectionStart = caret + gap.Length + word.Length + 1;
+        input.Focus();
     }
 
     void OpenHistory(ChatMessage m)
